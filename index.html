@@ -193,6 +193,38 @@ td.mono,.mono{font-family:var(--fm);font-size:13.5px;white-space:nowrap}
 .labx li{margin-bottom:5px}
 a{color:var(--co)}
 @media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font:600 13px var(--fd);color:var(--mute)}.stack td:empty{display:none}.qa .body{padding-left:16px}.meta{text-align:left}}
+/* big-picture map */
+.bmap{position:relative;display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.75fr) minmax(0,1fr);gap:clamp(16px,3.5vw,44px);align-items:center;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.bprod{display:grid;gap:10px}
+.bcl{border:2px dashed var(--co);border-radius:12px;padding:12px;display:grid;gap:10px}
+.bcl>.lab{color:var(--co);margin:0}
+.bbro{display:flex;flex-wrap:wrap;gap:6px}
+.bbro span{font:500 13px var(--fb);border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--bg)}
+.bbro span.kr{border-style:dashed;color:var(--mute)}
+.btop{border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);display:grid;gap:10px}
+.btop h4{margin:0;font:600 15px var(--fd);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.btop h4 small{font:400 13px var(--fb);color:var(--mute)}
+.btop.dlt{border-color:var(--warn)}.btop.dlt h4{color:var(--warn)}
+.bpart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center}
+.bpart .pl{font:600 14px var(--fd);background:var(--zone);border-radius:6px;padding:4px 8px}
+.bpart .mcells{margin:0;flex-wrap:nowrap;overflow:hidden}
+.bpart small{grid-column:2;color:var(--mute);font-size:12.5px}
+.mc.badc{background:var(--warn);border-color:var(--warn);color:var(--coInk)}
+.bgs{display:grid;gap:12px}
+.bgrp{border:1.5px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;background:var(--bg)}
+.bgrp h4{margin:0;font:600 14px var(--fd)}
+.bgrp .cm{font:500 12.5px var(--fm);color:var(--mute)}
+.bgrp .cm.hi{color:var(--warn)}
+.bcon{border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);font-size:14px;transition:border-color .25s,opacity .25s}
+.bcon b{font-family:var(--fd)}
+.bcon small{color:var(--mute);margin-left:6px;font-size:13px}
+.bcon .st{display:block;font-size:13px;color:var(--mute);min-height:1.3em}
+.bcon.busy{border-color:var(--co)}.bcon.ok .st{color:var(--ok)}
+.bcon.err{border-color:var(--warn)}.bcon.err .st{color:var(--warn)}
+.bcon.dead{opacity:.5;border-style:dashed}.bcon.dead .st{color:var(--warn)}
+.blab{font:600 13px var(--fd);color:var(--mute);margin:0 0 2px}
+.bar .lab2{font:600 14px var(--fd);color:var(--mute);margin-right:2px}
+@media (max-width:860px){.bmap{grid-template-columns:minmax(0,1fr)}.bprod{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -203,11 +235,11 @@ a{color:var(--co)}
     <h1>Kafka Field Guide</h1>
     <p>Pub/sub and Apache Kafka from first principles to senior-level interview answers, in plain language. Current to Kafka 4.2.</p>
   </div>
-  <div class="meta">5 animated demos · 13 Spring Boot labs<br>51 interview questions with answers</div>
+  <div class="meta">6 animated demos · 13 Spring Boot labs<br>51 interview questions with answers</div>
 </div></header>
 
 <nav class="nav" aria-label="Sections"><div class="wrap scroll">
-  <a href="#pubsub">Pub/sub</a><a href="#parts">Building blocks</a><a href="#write">Write path</a><a href="#durability">Replication</a><a href="#consumers">Consumers</a><a href="#semantics">Delivery guarantees</a><a href="#storage">Storage and speed</a><a href="#playground">Playground</a><a href="#new">Kafka 4.x</a><a href="#ecosystem">Ecosystem</a><a href="#code">Java code</a><a href="#practice">Spring practice</a><a href="#compare">Kafka vs others</a><a href="#configs">Configs</a><a href="#questions">Interview Q&amp;A</a><a href="#sources">Sources</a>
+  <a href="#pubsub">Pub/sub</a><a href="#parts">Building blocks</a><a href="#map">Big picture</a><a href="#write">Write path</a><a href="#durability">Replication</a><a href="#consumers">Consumers</a><a href="#semantics">Delivery guarantees</a><a href="#storage">Storage and speed</a><a href="#playground">Playground</a><a href="#new">Kafka 4.x</a><a href="#ecosystem">Ecosystem</a><a href="#code">Java code</a><a href="#practice">Spring practice</a><a href="#compare">Kafka vs others</a><a href="#configs">Configs</a><a href="#questions">Interview Q&amp;A</a><a href="#sources">Sources</a>
 </div></nav>
 
 <!-- LIVE LOG -->
@@ -296,6 +328,105 @@ a{color:var(--co)}
     <div class="term"><h4>Producer</h4><p>A client that writes records. It decides the partition, batches records, compresses them and retries on failure.</p><p class="an">Like the reporter filing stories.</p></div>
     <div class="term"><h4>Consumer</h4><p>A client that reads records by <b>pulling</b> (polling) from brokers. Pull means a slow consumer is never flooded; it just falls behind.</p><p class="an">Like the reader who opens the paper when ready.</p></div>
     <div class="term"><h4>Consumer group</h4><p>Consumers sharing a <code>group.id</code>. Kafka gives each partition to exactly one member of the group, so the group shares the work. Different groups each get all the data.</p><p class="an">Like a team splitting the mail: each letter goes to one teammate, but every team gets its own copy.</p></div>
+  </div>
+</div></section>
+
+<!-- BIG PICTURE MAP -->
+<section id="map"><div class="wrap">
+  <h2>The whole system on one map</h2>
+  <p class="read">This puts every piece in its place. <b>Producers</b> on the left write into the <b>cluster</b> in the middle. Inside the cluster, a <b>topic</b> is split into <b>partitions</b>, and each partition lives on a <b>broker</b>. On the right, <b>consumers</b> sit inside <b>consumer groups</b> and pull from the partitions. Send a few messages, then try the switches: change the <code>group.id</code> setting, send a bad message, crash a consumer.</p>
+  <div class="demo">
+    <div class="bar">
+      <button class="btn" id="bmSend">Send message</button>
+      <button class="btn" id="bmBad">Send bad message ☠</button>
+      <button class="btn" id="bmCrash" aria-pressed="false">Crash Billing pod 1</button>
+      <span class="sp"></span>
+      <button class="btn" id="bmAuto" aria-pressed="true">Auto stream on</button>
+      <button class="btn" id="bmReset">Reset</button>
+    </div>
+    <div class="bar">
+      <span class="lab2">group.id</span>
+      <div class="seg" id="bmMode"><button class="btn" data-v="diff" aria-pressed="true">Different per service</button><button class="btn" data-v="same" aria-pressed="false">Same for everyone</button></div>
+      <span class="sp"></span>
+      <span class="lab2">On failure</span>
+      <div class="seg" id="bmFail"><button class="btn" data-v="dlt" aria-pressed="true">Retry 3×, then DLT</button><button class="btn" data-v="skip" aria-pressed="false">Retry 3×, then skip</button><button class="btn" data-v="block" aria-pressed="false">Retry forever</button></div>
+    </div>
+    <div class="bmap" id="bmStage">
+      <div>
+        <p class="blab">Producers</p>
+        <div class="bprod">
+          <div class="node" id="bmp0"><b>Order service</b><small>KafkaTemplate · key = customer</small></div>
+          <div class="node" id="bmp1"><b>Payment service</b><small>KafkaTemplate · key = customer</small></div>
+        </div>
+      </div>
+      <div class="bcl">
+        <p class="lab">Kafka cluster</p>
+        <div class="bbro"><span>Broker 1</span><span>Broker 2</span><span>Broker 3</span><span class="kr">KRaft controllers: metadata, leader election</span></div>
+        <div class="btop">
+          <h4>Topic <code>orders</code><small>3 partitions · replication factor 3 · offsets grow to the right</small></h4>
+          <div id="bmParts"></div>
+        </div>
+        <div class="btop dlt">
+          <h4>Topic <code>orders.DLT</code><small>dead letter topic: messages that kept failing</small></h4>
+          <div class="bpart"><span class="pl">DLT</span><div class="mcells" id="bmdc"></div></div>
+        </div>
+      </div>
+      <div>
+        <p class="blab">Consumer groups</p>
+        <div class="bgs" id="bmGroups"></div>
+      </div>
+    </div>
+    <p class="dcap" id="bmCap" aria-live="polite"></p>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--co);border-color:var(--co)"></span>Read and committed by every group</span>
+      <span><span class="sw" style="background:var(--zone);border-style:dashed"></span>Still waiting for at least one group</span>
+      <span><span class="sw" style="background:var(--warn);border-color:var(--warn)"></span>Bad message (poison pill)</span>
+      <span><code>P0 @4</code> = the group's next offset to read in partition 0</span>
+    </div>
+    <div class="codebox"><div class="cap"><span>The Spring config behind the picture (changes with the switches)</span></div><pre><code id="bmCfg"></code></pre></div>
+  </div>
+
+  <h3>The settings you control, and what each one changes</h3>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>Setting</th><th>Side</th><th>What it changes</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">group.id</td><td>Consumer</td><td><b>Same value:</b> consumers share the work, so each message goes to one of them. <b>Different values:</b> each group gets its own full copy. Use one group id per service, shared by all pods of that service.</td></tr>
+      <tr><td class="mono">partitions</td><td>Topic</td><td>The most consumers in one group that can work at once. A 4th consumer on a 3-partition topic sits idle.</td></tr>
+      <tr><td class="mono">key</td><td>Producer</td><td>Picks the partition: <code>hash(key) % partitions</code>. The same key always goes to the same partition, which keeps those messages in order.</td></tr>
+      <tr><td class="mono">acks</td><td>Producer</td><td><code>all</code> waits until every in-sync replica has the message (safe, and the default since 3.0). <code>1</code> waits for the leader only. <code>0</code> doesn't wait at all.</td></tr>
+      <tr><td class="mono">auto-offset-reset</td><td>Consumer</td><td>Only used when a group has <b>no committed offset yet</b>. <code>earliest</code> reads from the oldest message, <code>latest</code> only gets new ones.</td></tr>
+      <tr><td class="mono">enable-auto-commit<br>listener.ack-mode</td><td>Consumer</td><td>When the "I'm done up to here" bookmark is saved. Spring turns Kafka's auto-commit off and commits after your listener returns (<code>BATCH</code> by default; <code>RECORD</code> after each message; <code>MANUAL</code> when you call <code>ack.acknowledge()</code>).</td></tr>
+      <tr><td class="mono">max.poll.records<br>max.poll.interval.ms</td><td>Consumer</td><td>How many messages one poll returns (500), and how long you may take before the next poll (5 min). Go over that time and the group kicks you out and rebalances.</td></tr>
+      <tr><td class="mono">session.timeout.ms</td><td>Consumer</td><td>How long the group waits for a silent consumer before it's declared dead and its partitions move (45 s).</td></tr>
+      <tr><td class="mono">retention.ms</td><td>Topic</td><td>How long messages are kept (7 days). After that they're deleted, <b>whether or not anyone read them</b>.</td></tr>
+      <tr><td class="mono">DefaultErrorHandler</td><td>Spring</td><td>What happens when your listener throws: how many retries, the wait between them, and the <b>recoverer</b> that runs at the end (log and skip, or publish to a DLT).</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="grid2">
+    <div class="term">
+      <h4>What happens to a message nobody has processed?</h4>
+      <p><b>It stays where it is.</b> Reading never deletes anything in Kafka. Each group only stores a bookmark (the committed offset). An unprocessed message is simply one the bookmark hasn't passed yet.</p>
+      <ul class="read" style="padding-left:20px;margin:10px 0 0;font-size:15.5px">
+        <li><b>Consumer crashes:</b> after <code>session.timeout.ms</code>, a rebalance gives its partitions to another member of the group. That member starts at the last committed offset, so nothing is lost. Anything processed but not yet committed runs again, so make your listener idempotent.</li>
+        <li><b>All consumers are down:</b> messages wait in the log and the lag grows. When a consumer comes back it continues from the bookmark.</li>
+        <li><b>Nobody comes back in time:</b> once <code>retention.ms</code> passes, the oldest segments are deleted even if unread. Alert on consumer lag well before that.</li>
+        <li><b>The listener throws:</b> the error handler retries it. What happens after the last retry depends on the recoverer. Spring's default is 10 tries, then log and skip.</li>
+      </ul>
+    </div>
+    <div class="term">
+      <h4>What is a dead letter queue (DLQ)?</h4>
+      <p>A separate topic where messages go after they <b>keep failing</b>, for example bad JSON or a missing customer. In Kafka it's usually called a <b>dead letter topic (DLT)</b>. Without one you only have two bad choices: skip the message and lose it, or retry forever and block the whole partition behind it. Try both with the switches above.</p>
+      <ul class="read" style="padding-left:20px;margin:10px 0 0;font-size:15.5px">
+        <li><b>Kafka has no built-in DLQ</b>, unlike SQS or RabbitMQ. It's a client-side pattern. In Spring it's <code>DeadLetterPublishingRecoverer</code>; in Kafka Connect it's <code>errors.deadletterqueue.topic.name</code>.</li>
+        <li>By default Spring writes to <code>&lt;topic&gt;.DLT</code>, to the <b>same partition number</b> as the original, so the DLT needs at least as many partitions.</li>
+        <li>It adds headers that explain the failure: <code>kafka_dlt-exception-message</code>, <code>kafka_dlt-original-topic</code>, <code>kafka_dlt-original-offset</code> and more.</li>
+        <li>Errors that will never succeed (a <code>DeserializationException</code>, for example) skip the retries and go straight to the DLT.</li>
+        <li>Then someone looks at the DLT: alert on it, fix the bug, and <b>replay</b> the messages by publishing them back to the main topic.</li>
+        <li>If two services read the same topic, give each its own DLT (for example <code>orders.billing.DLT</code>), so you know whose processing failed.</li>
+      </ul>
+      <p class="an" style="margin-top:10px">Build it yourself in <a href="#lab5">Lab 5</a> (DLT) and <a href="#lab8">Lab 8</a> (retry topics).</p>
+    </div>
   </div>
 </div></section>
 
@@ -1442,6 +1573,131 @@ function renderQ(){
 lvEl.addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(!b)return;lv=b.dataset.lv;lvEl.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderQ()});
 $('#q').addEventListener('input',e=>{query=e.target.value;renderQ()});
 renderQ();
+
+/* ---------- big-picture map ---------- */
+(function(){
+const stage=$('#bmStage'),capEl=$('#bmCap');
+const KEYS=['A','B','C','D','E','F'],PN=['Order service','Payment service'];
+const BM={mode:'diff',fail:'dlt',auto:!reduce,gen:0,pending:0,q:Promise.resolve(),vis:false,crashed:null};
+const cap=h=>{capEl.innerHTML=h};
+const byId=id=>document.getElementById(id);
+function groupsFor(mode){
+  const m=(id,n,home)=>({id,n,home,own:home.slice(),alive:true,st:'waiting for messages',cls:''});
+  const gs=mode==='diff'
+    ?[{id:'billing',m:[m('b1','Billing pod 1',[0,1]),m('b2','Billing pod 2',[2])]},{id:'analytics',m:[m('a1','Analytics pod',[0,1,2])]}]
+    :[{id:'orders-app',m:[m('b1','Billing pod 1',[0]),m('b2','Billing pod 2',[1]),m('a1','Analytics pod',[2])]}];
+  gs.forEach(g=>{g.com=[0,0,0];g.blk=[false,false,false]});return gs;
+}
+function init(){
+  BM.gen++;BM.parts=[[],[],[]];BM.dlt=[];BM.groups=groupsFor(BM.mode);BM.crashed=null;
+  const c=$('#bmCrash');c.setAttribute('aria-pressed','false');c.textContent='Crash Billing pod 1';
+  render();
+}
+function cells(list,cls){const n=Math.max(4,Math.floor(((byId('bmParts').clientWidth||300)-56)/33));return list.slice(-n).map(r=>'<span class="mc '+cls(r)+'" title="'+r.t+'">'+r.lbl+'</span>').join('')}
+function render(){
+  $('#bmParts').innerHTML=[0,1,2].map(p=>'<div class="bpart"><span class="pl">P'+p+'</span><div class="mcells" id="bmc'+p+'">'+
+    cells(BM.parts[p].map(r=>({...r,lbl:r.bad?'☠':r.o,t:'offset '+r.o+', key '+r.k})),r=>r.bad?'badc':(BM.groups.every(g=>g.com[p]>r.o)?'hw':'pend'))+
+    '</div><small>leader on Broker '+(p+1)+' · copies on Broker '+[1,2,3].filter(b=>b!==p+1).join(' and ')+'</small></div>').join('');
+  byId('bmdc').innerHTML=cells(BM.dlt.map(r=>({...r,lbl:r.p+':'+r.o,t:'from '+r.g+', partition '+r.p+', offset '+r.o})),()=>'badc');
+  $('#bmGroups').innerHTML=BM.groups.map(g=>{
+    const lag=[0,1,2].reduce((s,p)=>s+BM.parts[p].length-g.com[p],0);
+    return '<div class="bgrp"><h4>group.id = <code>'+g.id+'</code></h4><div class="cm'+(lag>2?' hi':'')+'">'+[0,1,2].map(p=>'P'+p+' @'+g.com[p]).join(' · ')+' · lag '+lag+'</div>'+
+      g.m.map(m=>'<div class="bcon '+(m.alive?m.cls:'dead')+'" id="bm-'+m.id+'"><b>'+m.n+'</b><small>'+(m.alive?(m.own.length?'reads P'+m.own.join(', P'):'idle, no partition'):'crashed')+'</small><span class="st">'+(m.alive?m.st:'down: its partitions have no reader')+'</span></div>').join('')+'</div>';
+  }).join('');
+  const gid=BM.mode==='diff'?'billing          # analytics-service uses "analytics"':'orders-app       # the same in every service: they now share the work';
+  const eh={dlt:'    return new DefaultErrorHandler(\n        new DeadLetterPublishingRecoverer(template),   // after the last retry: publish to orders.DLT\n        new FixedBackOff(1000L, 3));                   // 3 retries, 1 s apart',
+    skip:'    return new DefaultErrorHandler(\n        new FixedBackOff(1000L, 3));   // 3 retries, then log the error and skip the message',
+    block:'    return new DefaultErrorHandler(\n        new FixedBackOff(1000L, FixedBackOff.UNLIMITED_ATTEMPTS));   // never gives up: the partition is stuck'}[BM.fail];
+  byId('bmCfg').textContent='# application.yml\nspring:\n  kafka:\n    bootstrap-servers: broker1:9092,broker2:9092,broker3:9092\n    producer:\n      acks: all                  # wait for every in-sync replica\n    consumer:\n      group-id: '+gid+'\n      auto-offset-reset: earliest  # only used when the group has no committed offset\n    listener:\n      ack-mode: record           # commit the offset after each message\n\n// Error handling (Spring Boot wires this bean into every @KafkaListener)\n@Bean\nDefaultErrorHandler errorHandler(KafkaTemplate<Object, Object> template) {\n'+eh+'\n}';
+}
+function enqueue(fn){
+  const gen=BM.gen;BM.pending++;
+  BM.q=BM.q.then(()=>gen===BM.gen?fn(gen):null).catch(e=>console.error(e)).then(()=>{BM.pending--});
+}
+async function drain(g,p,gen,got){
+  const m=g.m.find(x=>x.alive&&x.own.includes(p));
+  if(!m||g.blk[p])return;
+  while(g.com[p]<BM.parts[p].length){
+    const r=BM.parts[p][g.com[p]];
+    m.st='reading P'+p+' offset '+r.o;m.cls='busy';render();
+    await fly(stage,byId('bmc'+p),byId('bm-'+m.id),r.bad?'☠':r.k,r.bad?'bad':'');
+    if(gen!==BM.gen)return;
+    if(!r.bad){g.com[p]++;m.st='✓ processed P'+p+' offset '+r.o+', committed';m.cls='ok';if(got)got.push(m.n+' ('+g.id+')');render();await sleep(200);continue}
+    for(let i=1;i<=3;i++){m.st='✗ threw an exception · retry '+i+' of 3';m.cls='err';render();await sleep(550);if(gen!==BM.gen)return}
+    if(BM.fail==='block'){m.st='✗ stuck on P'+p+' offset '+r.o+', retrying forever';g.blk[p]=true;render();return}
+    if(BM.fail==='dlt'){
+      m.st='→ publishing to orders.DLT';render();
+      await fly(stage,byId('bm-'+m.id),byId('bmdc'),'☠','bad');if(gen!==BM.gen)return;
+      BM.dlt.push({p,o:r.o,g:g.id});m.st='☠ parked in orders.DLT, offset committed, moving on';
+    } else m.st='☠ logged and skipped: the message is lost to this group';
+    m.cls='';g.com[p]++;render();
+  }
+}
+async function drainAll(gen){await Promise.all(BM.groups.map(async g=>{for(const p of [0,1,2])await drain(g,p,gen)}))}
+async function send(bad,gen){
+  const k=KEYS[Math.floor(Math.random()*KEYS.length)],p=KEYS.indexOf(k)%3,pi=Math.random()<.5?0:1;
+  cap('<b>'+PN[pi]+'</b> sends key <code>'+k+'</code>'+(bad?' with a broken payload':'')+'. hash('+k+') % 3 = <b>partition '+p+'</b>, whose leader is Broker '+(p+1)+'.');
+  await fly(stage,byId('bmp'+pi),byId('bmc'+p),bad?'☠':k,bad?'bad':'');
+  if(gen!==BM.gen)return;
+  const o=BM.parts[p].length;BM.parts[p].push({o,k,bad});render();
+  const got=[];await Promise.all(BM.groups.map(g=>drain(g,p,gen,got)));
+  if(gen!==BM.gen)return;
+  const blocked=BM.groups.filter(g=>g.blk[p]).map(g=>g.id),noOwner=BM.groups.filter(g=>!g.m.some(m=>m.alive&&m.own.includes(p))).map(g=>g.id);
+  let h='Stored in <b>partition '+p+' at offset '+o+'</b>. ';
+  if(bad)h+=BM.fail==='dlt'?'Each group retried it 3 times, gave up, published it to <code>orders.DLT</code> and moved on. The partition keeps flowing and the bad message is saved for someone to inspect.'
+    :BM.fail==='skip'?'Each group retried it 3 times, logged an error and skipped it. The partition keeps flowing, but the message is gone unless someone reads the logs.'
+    :'The handler never gives up, so <b>partition '+p+' is stuck</b> for '+blocked.join(' and ')+'. Send more messages: the ones for partition '+p+' pile up behind the bad one (watch the lag). Switch "On failure" to unblock it.';
+  else if(got.length)h+=(BM.mode==='diff'?'Every group got its own copy: ':'Only one consumer got it, because everyone shares one group: ')+got.join(', ')+'.'+(BM.mode==='same'?' Billing pods never see partition 2, and Analytics only sees partition 2, so it <b>misses two thirds of the orders</b>. This is the classic group.id bug.':'');
+  if(!bad&&blocked.length)h+=' <b>'+blocked.join(' and ')+'</b> can\'t read it: partition '+p+' is blocked behind the poison message.';
+  if(noOwner.length)h+=' Nobody in <b>'+noOwner.join(' and ')+'</b> is reading partition '+p+' right now, so the message waits in the log. Nothing is lost.';
+  cap(h);
+}
+function crash(){
+  if(BM.crashed){
+    enqueue(async gen=>{
+      const g=BM.groups[0];BM.crashed.alive=true;BM.crashed.st='rejoined the group';BM.crashed=null;g.m.forEach(m=>m.own=m.home.slice());
+      const c=$('#bmCrash');c.setAttribute('aria-pressed','false');c.textContent='Crash Billing pod 1';
+      cap('Billing pod 1 restarted and rejoined. Another <b>rebalance</b> hands its partitions back, and each pod resumes from its group\'s committed offsets.');render();await drainAll(gen);
+    });return;
+  }
+  enqueue(async gen=>{
+    const g=BM.groups[0],m=g.m[0];m.alive=false;BM.crashed=m;
+    const c=$('#bmCrash');c.setAttribute('aria-pressed','true');c.textContent='Restart Billing pod 1';
+    cap('<b>Billing pod 1 crashed.</b> Partition '+m.own.join(' and ')+' now has no reader in group <code>'+g.id+'</code>. New messages still land in the log and simply wait. The group waits <code>session.timeout.ms</code> (45 s by default, 3 s here) before it declares the pod dead.');render();
+    setTimeout(()=>enqueue(async gen2=>{
+      if(BM.crashed!==m)return;
+      const alive=g.m.filter(x=>x.alive);alive[0].own=[...new Set([...alive[0].own,...m.own])].sort();m.own=[];
+      cap('<b>Rebalance.</b> '+alive[0].n+' now reads P'+alive[0].own.join(', P')+'. It starts at the last <b>committed</b> offset, so the waiting messages get processed and nothing is lost. If pod 1 had processed a message but not committed it, that message would run twice, which is why listeners should be idempotent.');
+      render();await drainAll(gen2);
+    }),reduce?0:3000);
+  });
+}
+$('#bmSend').addEventListener('click',()=>enqueue(gen=>send(false,gen)));
+$('#bmBad').addEventListener('click',()=>enqueue(gen=>send(true,gen)));
+$('#bmCrash').addEventListener('click',crash);
+$('#bmReset').addEventListener('click',()=>{init();cap('Reset. Empty topic, fresh groups.')});
+const auto=$('#bmAuto');
+function setAuto(v){BM.auto=v;auto.setAttribute('aria-pressed',String(v));auto.textContent=v?'Auto stream on':'Auto stream off'}
+auto.addEventListener('click',()=>setAuto(!BM.auto));
+document.querySelectorAll('#bmMode button').forEach(b=>b.addEventListener('click',()=>{
+  BM.mode=b.dataset.v;document.querySelectorAll('#bmMode button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));init();
+  cap(BM.mode==='same'?'All three pods now use <code>group.id = orders-app</code>. One group means the 3 partitions are split between them, so each message goes to exactly one pod. Send a few messages and watch who gets them.'
+    :'Billing pods share <code>billing</code> and Analytics has <code>analytics</code>. Two groups means two full copies of every message. Inside <code>billing</code>, the two pods split the partitions.');
+}));
+document.querySelectorAll('#bmFail button').forEach(b=>b.addEventListener('click',()=>{
+  const was=BM.fail;BM.fail=b.dataset.v;document.querySelectorAll('#bmFail button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render();
+  if(was==='block'&&BM.fail!=='block'&&BM.groups.some(g=>g.blk.some(Boolean)))enqueue(async gen=>{
+    BM.groups.forEach(g=>g.blk=[false,false,false]);
+    cap('You deployed a new error handler. The stuck partition is unblocked: the poison message gets its retries, then '+(BM.fail==='dlt'?'goes to the DLT':'is skipped')+', and the backlog behind it drains.');
+    await drainAll(gen);
+  });
+}));
+new IntersectionObserver(es=>{BM.vis=es[0].isIntersecting}).observe(stage);
+setInterval(()=>{if(BM.auto&&BM.vis&&!document.hidden&&BM.pending===0)enqueue(gen=>send(false,gen))},2600);
+document.querySelectorAll('a[href^="#lab"]').forEach(a=>a.addEventListener('click',()=>{const d=document.querySelector(a.getAttribute('href'));if(d)d.open=true}));
+setAuto(BM.auto);init();
+cap('Each dot is one message. Press <b>Send message</b> or let the stream run. Follow it from a producer into a partition, then out to the consumers.');
+})();
 }
 </script>
 </body>
