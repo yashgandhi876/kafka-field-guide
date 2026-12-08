@@ -18,7 +18,7 @@
 --bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e6e9f4);--mute:light-dark(#4b5370,#9ea7c2);
 --co:light-dark(#1240e0,#7d98ff);--coInk:light-dark(#ffffff,#0a0d18);--strip:light-dark(#1240e0,#13204f);--stripInk:#ffffff;
 --zone:light-dark(#eef2ff,#121a33);--line:light-dark(#d4dbf2,#273152);--card:light-dark(#ffffff,#0f1528);
---b:light-dark(#0b0d14,#e6e9f4);--warn:light-dark(#b42318,#ff8a7a);--ok:light-dark(#067647,#5ed3a0);
+--b:light-dark(#0b0d14,#e6e9f4);--c2:light-dark(#c2410c,#ff9a52);--warn:light-dark(#b42318,#ff8a7a);--ok:light-dark(#067647,#5ed3a0);
 --fd:"Space Grotesk",system-ui,sans-serif;--fb:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--fm:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -225,6 +225,12 @@ a{color:var(--co)}
 .blab{font:600 13px var(--fd);color:var(--mute);margin:0 0 2px}
 .bar .lab2{font:600 14px var(--fd);color:var(--mute);margin-right:2px}
 @media (max-width:860px){.bmap{grid-template-columns:minmax(0,1fr)}.bprod{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* hero canvas */
+.hcv{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.hcv canvas{display:block;width:100%;height:340px}
+.hbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-top:12px}
+.hbar .ctl{margin:0}
+.hnarr{margin:0;font:500 14px/1.45 var(--fm);color:var(--mute);flex:1 1 320px;min-height:2.9em}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -247,25 +253,22 @@ a{color:var(--co)}
   <div class="fig-head">
     <div>
       <h2>Kafka in one picture</h2>
-      <p>Producers append events to a topic's partitions. Nothing is removed when it is read. Two consumer groups read the same data, each at its own pace. That is pub/sub with memory.</p>
+      <p>Producers append messages to the end of a topic's partitions. Reading doesn't remove anything. Two consumer groups read the same messages, and each keeps its own bookmark (offset) in every partition. That's pub/sub with memory.</p>
     </div>
   </div>
-  <div class="log">
-    <div class="panel"><p class="lab">Producers</p><div class="prod">
-      <div class="pchip" id="p0">Order service<small>key = orderId</small></div>
-      <div class="pchip" id="p1">Payment service<small>key = orderId</small></div>
-    </div></div>
-    <div class="panel"><p class="lab">Topic <code>orders</code> · 3 partitions · newest offsets on the right</p>
-      <div class="parts" id="parts"></div>
-      <div class="legend">
-        <span><span class="sw" style="background:var(--co);border-color:var(--co)"></span>Read by Billing</span>
-        <span><span class="sw" style="box-shadow:inset 0 -5px 0 var(--b)"></span>Read by Analytics</span>
-        <span><span class="sw" style="background:var(--zone)"></span>Written, not yet read</span>
-      </div>
+  <div class="hcv"><canvas id="heroCv" role="img" aria-label="Animated diagram. Two producers, Order service and Payment service, send messages into the topic orders inside a Kafka cluster. The topic has three partitions, each an append-only log. Each message's key picks its partition. On the right, the Billing group (three consumers, one per partition) and the Analytics group (one consumer for all partitions) both read every message. Each group has its own offset pointer in every partition, and the messages stay in the log after they are read."></canvas></div>
+  <div class="hbar">
+    <p class="hnarr" id="heroNarr">Watch a message travel: producer, then partition, then both groups.</p>
+    <div class="ctl">
+      <button class="btn" id="pause" aria-pressed="false">Pause</button>
+      <button class="btn" id="burst">Send a burst of 12</button>
+      <button class="btn" id="rewind">Replay: rewind Analytics by 10</button>
     </div>
-    <div class="panel"><p class="lab">Consumer groups</p><div class="groups" id="groups"></div>
-      <div class="ctl"><button class="btn" id="pause" aria-pressed="false">Pause</button><button class="btn" id="burst">Send a burst of 12</button></div>
-    </div>
+  </div>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--co);border-color:var(--co)"></span>Billing: top stripe = read, ▼ = next offset to read</span>
+    <span><span class="sw" style="background:var(--c2);border-color:var(--c2)"></span>Analytics: bottom stripe = read, ▲ = next offset to read</span>
+    <span>Letter = message key · number = offset · same key, same partition</span>
   </div>
 </div></div>
 
@@ -1204,52 +1207,196 @@ kt kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic customer-
 const $=s=>document.querySelector(s);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- live log ---------- */
-const N=3,SHOW=8;
-const end=[38,35,41];               // next offset to write per partition
-const A=[37,35,40];                 // Billing next offset to read (3 consumers, one per partition)
-const B=[30,29,33];                 // Analytics next offset to read (1 consumer, all partitions)
-let paused=false,tick=0,lastNew=-1,lastP=-1;
-const partsEl=$('#parts'),groupsEl=$('#groups');
-function renderLog(){
-  partsEl.innerHTML=end.map((e,p)=>{
-    let cells='';
-    for(let o=e-SHOW;o<e;o++){
-      const cls=['cell'];
-      if(o<A[p])cls.push('ra');
-      if(o<B[p])cls.push('rb');
-      if(p===lastP&&o===e-1&&lastNew===tick)cls.push('new');
-      cells+='<div class="'+cls.join(' ')+'" title="offset '+o+'">'+o+'</div>';
+/* ---------- hero: Kafka in one picture (canvas) ---------- */
+{
+const cv=$('#heroCv'),ctx=cv.getContext('2d'),narr=$('#heroNarr');
+const FD='"Space Grotesk",system-ui,sans-serif',FB='Inter,system-ui,sans-serif',FM='"JetBrains Mono",ui-monospace,Menlo,monospace';
+const KEYS='ABCDEF',partOf=k=>KEYS.indexOf(k)%3;
+const PRODS=[{n:'Order service',flash:-1e9},{n:'Payment service',flash:-1e9}];
+const C={};let L=null,simNow=0,paused=reduce,vis=true,nextEmit=600,burst=0,burstAt=0;
+function colors(){
+  const pr=document.createElement('span');pr.style.cssText='position:absolute;visibility:hidden';document.body.appendChild(pr);
+  for(const v of ['bg','ink','mute','co','line','zone','card','warn','c2']){pr.style.color='var(--'+v+')';C[v]=getComputedStyle(pr).color}
+  pr.remove();
+}
+const rgba=(c,a)=>{const m=c.match(/[\d.]+/g);return 'rgba('+m[0]+','+m[1]+','+m[2]+','+a+')'};
+const start=[38,35,41];
+const lanes=start.map((e,p)=>{const recs=[];for(let o=e-18;o<e;o++)recs.push({o,k:KEYS[p+3*(o%2)],born:-1e9});return{recs,end:e,shift:e}});
+const mk=(n,parts)=>({n,parts,busy:false,flash:-1e9,next:0,rr:0});
+const G=[
+  {name:'Billing group',gid:'billing',col:'co',off:start.map(e=>e-1),speed:420,fly:620,cons:[mk('consumer-1',[0]),mk('consumer-2',[1]),mk('consumer-3',[2])]},
+  {name:'Analytics group',gid:'analytics',col:'c2',off:start.map(e=>e-4),speed:260,fly:560,cons:[mk('consumer-1',[0,1,2])]}];
+const parts=[];
+
+function layout(w){
+  const L={w,wide:w>=760},rowH=30,rowGap=6,gh=n=>48+n*(rowH+rowGap)+4;
+  if(L.wide){
+    const pw=Math.min(160,w*.14),gw=Math.min(250,w*.22),gx=w-gw;
+    const lh=46,gap=44,top=70;
+    L.cw=36;
+    L.cluster={x:pw+46,y:4,w:gx-46-(pw+46),h:top+3*lh+2*gap+26};
+    L.lanes=[0,1,2].map(p=>({lx:L.cluster.x+16,x0:L.cluster.x+96,x1:L.cluster.x+L.cluster.w-16,y:L.cluster.y+top+p*(lh+gap),h:lh}));
+    const g0={x:gx,y:L.cluster.y+18,w:gw,h:gh(3)},g1={x:gx,y:g0.y+g0.h+22,w:gw,h:gh(1)};
+    L.groups=[g0,g1];
+    L.h=Math.max(L.cluster.y+L.cluster.h,g1.y+g1.h)+4;
+    const cyM=L.cluster.y+L.cluster.h/2;
+    L.prods=[{x:0,y:cyM-74,w:pw,h:60},{x:0,y:cyM+14,w:pw,h:60}];
+  }else{
+    const pw=(w-12)/2,lh=42,gap=42,top=74;
+    L.cw=30;
+    L.prods=[{x:0,y:0,w:pw,h:52},{x:pw+12,y:0,w:pw,h:52}];
+    L.cluster={x:0,y:84,w,h:top+3*lh+2*gap+24};
+    L.lanes=[0,1,2].map(p=>({lx:12,x0:56,x1:w-12,y:L.cluster.y+top+p*(lh+gap),h:lh}));
+    const gy=L.cluster.y+L.cluster.h+34,gw=(w-12)/2;
+    L.groups=[{x:0,y:gy,w:gw,h:gh(3)},{x:gw+12,y:gy,w:gw,h:gh(3)}];
+    L.h=gy+gh(3)+2;
+  }
+  L.rows=G.map((g,gi)=>g.cons.map((c,i)=>{const b=L.groups[gi];return{x:b.x+10,y:b.y+48+i*(rowH+rowGap),w:b.w-20,h:rowH}}));
+  return L;
+}
+function resize(){
+  const w=cv.clientWidth;if(!w)return;
+  L=layout(w);cv.style.height=L.h+'px';
+  const d=window.devicePixelRatio||1;cv.width=Math.round(w*d);cv.height=Math.round(L.h*d);ctx.setTransform(d,0,0,d,0,0);
+  draw();
+}
+const recX=(p,o)=>L.lanes[p].x1-(lanes[p].shift-o)*L.cw;
+const recC=(p,o)=>[recX(p,o)+L.cw/2,L.lanes[p].y+L.lanes[p].h/2];
+const headPt=p=>[L.lanes[p].x1-L.cw/2,L.lanes[p].y+L.lanes[p].h/2];
+const prodPt=i=>{const b=L.prods[i];return L.wide?[b.x+b.w,b.y+b.h/2]:[b.x+b.w/2,b.y+b.h]};
+const consPt=(gi,ci)=>{const r=L.rows[gi][ci];return L.wide?[r.x,r.y+r.h/2]:[r.x+r.w/2,r.y]};
+let holdT=0;const say=(t,hold)=>{const now=performance.now();if(!hold&&now<holdT)return;if(hold)holdT=now+6000;narr.textContent=t};
+function spawn(o){o.t0=simNow;parts.push(o)}
+
+function emit(){
+  const pi=Math.random()<.6?0:1,k=KEYS[Math.floor(Math.random()*6)],p=partOf(k);
+  PRODS[pi].flash=simNow;
+  spawn({from:()=>prodPt(pi),to:()=>headPt(p),dur:900,col:'ink',label:k,done:()=>{
+    const l=lanes[p],o=l.end++;l.recs.push({o,k,born:simNow});if(l.recs.length>70)l.recs.shift();
+    say(PRODS[pi].n+' sent key '+k+'. hash('+k+') % 3 = P'+p+', so it was appended to P'+p+' at offset '+o+'.');
+  }});
+}
+function update(dt){
+  if(simNow>=nextEmit){emit();nextEmit=simNow+800+Math.random()*1100}
+  if(burst>0&&simNow>=burstAt){emit();burst--;burstAt=simNow+120}
+  for(const l of lanes)l.shift+=(l.end-l.shift)*Math.min(1,dt/120);
+  G.forEach((g,gi)=>g.cons.forEach((c,ci)=>{
+    if(c.busy||simNow<c.next)return;
+    let p=-1;
+    for(let j=0;j<c.parts.length;j++){const q=c.parts[(c.rr+j)%c.parts.length];if(g.off[q]<lanes[q].end){p=q;c.rr=(c.rr+j+1)%c.parts.length;break}}
+    if(p<0)return;
+    const l=lanes[p];if(g.off[p]<l.recs[0].o)g.off[p]=l.recs[0].o;
+    const o=g.off[p],rec=l.recs.find(r=>r.o===o);c.busy=true;
+    spawn({from:()=>recC(p,o),to:()=>consPt(gi,ci),dur:g.fly,col:g.col,label:rec.k,done:()=>{
+      g.off[p]=o+1;c.busy=false;c.flash=simNow;c.next=simNow+g.speed*(.5+Math.random());
+    }});
+  }));
+  for(let i=parts.length-1;i>=0;i--){const q=parts[i];if(simNow-q.t0>=q.dur){parts.splice(i,1);q.done()}}
+}
+
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function txt(s,x,y,font,col,align){ctx.font=font;ctx.fillStyle=col;ctx.textAlign=align||'left';ctx.textBaseline='middle';ctx.fillText(s,x,y)}
+function curve(a,b){const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1];return[a,[mx-dy*.18,my+dx*.18],b]}
+function bez(c,t){const u=1-t;return[u*u*c[0][0]+2*u*t*c[1][0]+t*t*c[2][0],u*u*c[0][1]+2*u*t*c[1][1]+t*t*c[2][1]]}
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function wire(a,b,dash){const c=curve(a,b);ctx.beginPath();ctx.moveTo(...c[0]);ctx.quadraticCurveTo(...c[1],...c[2]);ctx.strokeStyle=rgba(C.mute,.28);ctx.lineWidth=1.2;ctx.setLineDash(dash?[4,5]:[]);ctx.stroke();ctx.setLineDash([])}
+
+function draw(){
+  if(!L)return;
+  const W=L.w,sm=!L.wide;
+  ctx.clearRect(0,0,W,L.h);
+  // wires
+  for(let i=0;i<2;i++)for(let p=0;p<3;p++)wire(prodPt(i),[L.lanes[p].x0-(L.wide?82:44),L.lanes[p].y+L.lanes[p].h/2],false);
+  G.forEach((g,gi)=>g.cons.forEach((c,ci)=>c.parts.forEach(p=>wire([L.lanes[p].x1+4,L.lanes[p].y+L.lanes[p].h/2],consPt(gi,ci),true))));
+  // cluster
+  const K=L.cluster;rr(K.x,K.y,K.w,K.h,12);ctx.fillStyle=C.bg;ctx.fill();ctx.setLineDash([6,5]);ctx.strokeStyle=C.co;ctx.lineWidth=1.5;ctx.stroke();ctx.setLineDash([]);
+  txt('Kafka cluster',K.x+16,K.y+20,'600 14px '+FD,C.co);
+  txt(sm?'topic orders · 3 partitions':'topic orders · 3 partitions · each partition copied to 3 brokers',K.x+16,K.y+40,'400 12px '+FB,C.mute);
+  if(L.wide)txt('Broker 1 · Broker 2 · Broker 3',K.x+K.w-16,K.y+20,'500 12px '+FB,C.mute,'right');
+  // lanes
+  lanes.forEach((l,p)=>{
+    const Ln=L.lanes[p],cw=L.cw;
+    txt('P'+p,Ln.lx,Ln.y+Ln.h/2-(sm?0:7),'600 16px '+FD,C.ink);
+    if(!sm)txt('leader B'+(p+1),Ln.lx,Ln.y+Ln.h/2+11,'400 11px '+FB,C.mute);
+    ctx.save();rr(Ln.x0,Ln.y,Ln.x1-Ln.x0,Ln.h,8);ctx.fillStyle=C.zone;ctx.fill();ctx.clip();
+    for(const r of l.recs){
+      const x=recX(p,r.o);if(x+cw<Ln.x0||x>Ln.x1)continue;
+      const age=simNow-r.born,pop=age<380?1-age/380:0,y=Ln.y+5-pop*10;
+      ctx.globalAlpha=1-pop*.6;
+      rr(x+2,y,cw-4,Ln.h-10,5);ctx.fillStyle=C.card;ctx.fill();ctx.strokeStyle=pop?C.ink:C.line;ctx.lineWidth=1;ctx.stroke();
+      if(G[0].off[p]>r.o){ctx.fillStyle=C.co;ctx.fillRect(x+3,y+1,cw-6,4)}
+      if(G[1].off[p]>r.o){ctx.fillStyle=C.c2;ctx.fillRect(x+3,y+Ln.h-15,cw-6,4)}
+      txt(r.k,x+cw/2,y+(Ln.h-10)/2-6,'600 '+(sm?12:13)+'px '+FD,C.ink,'center');
+      txt(String(r.o),x+cw/2,y+(Ln.h-10)/2+8,'500 '+(sm?9:10)+'px '+FM,C.mute,'center');
+      ctx.globalAlpha=1;
     }
-    return '<div class="prow"><span class="pname">P'+p+'</span><div class="cells">'+cells+'</div></div>';
-  }).join('');
-  const lag=(g,p)=>end[p]-g[p];
-  const bl=[0,1,2].reduce((s,p)=>s+lag(B,p),0);
-  groupsEl.innerHTML=
-   '<div class="grp"><h4>Billing <span class="lag">3 consumers</span></h4><ul>'+
-    [0,1,2].map(p=>'<li><span>consumer-'+(p+1)+' · P'+p+'</span><span class="lag">lag '+lag(A,p)+'</span></li>').join('')+'</ul></div>'+
-   '<div class="grp"><h4>Analytics <span class="lag">1 consumer</span></h4><ul>'+
-    '<li><span>consumer-1 · P0 P1 P2</span><span class="lag'+(bl>20?' hi':'')+'">lag '+bl+'</span></li></ul></div>';
+    const gr=ctx.createLinearGradient(Ln.x0,0,Ln.x0+40,0);gr.addColorStop(0,rgba(C.zone,1));gr.addColorStop(1,rgba(C.zone,0));ctx.fillStyle=gr;ctx.fillRect(Ln.x0,Ln.y,40,Ln.h);
+    ctx.restore();
+    // offset pointers
+    G.forEach((g,gi)=>{
+      const x=Math.max(Ln.x0+2,Math.min(Ln.x1,recX(p,g.off[p]))),up=gi===0,col=C[g.col];
+      const y0=up?Ln.y-3:Ln.y+Ln.h+3,dir=up?-1:1;
+      ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x-6,y0+dir*9);ctx.lineTo(x+6,y0+dir*9);ctx.closePath();ctx.fillStyle=col;ctx.fill();
+      ctx.fillRect(x-1,up?Ln.y-2:Ln.y+Ln.h-6,2,8);
+      const lag=l.end-g.off[p];
+      const lbl=(sm?'':(up?'Billing':'Analytics')+' ')+'@'+g.off[p]+(lag?'  lag '+lag:'');ctx.font='500 10.5px '+FM;
+      const fitsLeft=x-10-ctx.measureText(lbl).width>=Ln.lx;
+      txt(lbl,fitsLeft?x-10:x+10,y0+dir*6,'500 10.5px '+FM,col,fitsLeft?'right':'left');
+    });
+  });
+  // groups
+  G.forEach((g,gi)=>{
+    const b=L.groups[gi],col=C[g.col];
+    rr(b.x,b.y,b.w,b.h,10);ctx.fillStyle=C.bg;ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.stroke();
+    txt(g.name,b.x+12,b.y+18,'600 14px '+FD,col);
+    txt('group.id = '+g.gid,b.x+12,b.y+35,'400 11px '+FM,C.mute);
+    g.cons.forEach((c,ci)=>{
+      const r=L.rows[gi][ci],a=Math.max(0,1-(simNow-c.flash)/600);
+      rr(r.x,r.y,r.w,r.h,6);ctx.fillStyle=C.card;ctx.fill();if(a){ctx.fillStyle=rgba(col,.28*a);ctx.fill()}
+      ctx.strokeStyle=a?col:C.line;ctx.lineWidth=1;ctx.stroke();
+      const lag=c.parts.reduce((s,p)=>s+lanes[p].end-g.off[p],0);
+      txt((sm?'c-'+(ci+1):c.n)+' · P'+c.parts.join(sm?',':', P'),r.x+8,r.y+r.h/2,'500 12px '+FB,C.ink);
+      txt('lag '+lag,r.x+r.w-8,r.y+r.h/2,'500 11px '+FM,lag>8?C.warn:C.mute,'right');
+    });
+  });
+  // producers
+  PRODS.forEach((P,i)=>{
+    const b=L.prods[i],a=Math.max(0,1-(simNow-P.flash)/500);
+    rr(b.x,b.y,b.w,b.h,10);ctx.fillStyle=C.bg;ctx.fill();if(a){ctx.fillStyle=rgba(C.co,.22*a);ctx.fill()}
+    ctx.strokeStyle=a?C.co:C.line;ctx.lineWidth=1.5;ctx.stroke();
+    txt('Producer',b.x+12,b.y+15,'500 11px '+FB,C.mute);
+    txt(P.n,b.x+12,b.y+b.h/2+4,'600 14px '+FD,C.ink);
+    if(b.h>56)txt('key = customer',b.x+12,b.y+b.h-12,'400 11px '+FM,C.mute);
+  });
+  // particles
+  for(const q of parts){
+    const c=curve(q.from(),q.to()),t=Math.min(1,(simNow-q.t0)/q.dur),col=C[q.col];
+    for(const [dt,al,rad] of [[.12,.15,7],[.06,.3,9]]){const tt=t-dt;if(tt<=0)continue;const [x,y]=bez(c,ease(tt));ctx.beginPath();ctx.arc(x,y,rad,0,7);ctx.fillStyle=rgba(col,al);ctx.fill()}
+    const [x,y]=bez(c,ease(t));ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.fillStyle=col;ctx.fill();
+    txt(q.label,x,y+.5,'700 12px '+FD,C.bg,'center');
+  }
 }
-function produce(){
-  const p=Math.floor(Math.random()*N);
-  end[p]++;lastP=p;lastNew=tick;
-  const chip=$('#p'+(Math.random()<.6?0:1));chip.classList.add('on');setTimeout(()=>chip.classList.remove('on'),350);
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(64,now-last);last=now;
+  if(vis&&!document.hidden){if(!paused){simNow+=dt;update(dt)}draw()}
+  requestAnimationFrame(frame);
 }
-function consume(){
-  for(let p=0;p<N;p++){if(A[p]<end[p]&&Math.random()<.8)A[p]++}
-  const p=tick%N;if(B[p]<end[p]&&Math.random()<.75)B[p]++;
-}
-function step(){tick++;produce();consume();renderLog()}
-renderLog();
-let timer=reduce?null:setInterval(()=>{if(!paused)step()},1100);
+colors();resize();
+new ResizeObserver(resize).observe(cv);
+new MutationObserver(()=>{colors();draw()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class','style']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{colors();draw()});
+new IntersectionObserver(es=>{vis=es[0].isIntersecting}).observe(cv);
+if(document.fonts)document.fonts.ready.then(draw);
+requestAnimationFrame(frame);
 const pauseBtn=$('#pause');
-if(reduce){paused=true;pauseBtn.textContent='Play';pauseBtn.setAttribute('aria-pressed','true')}
-pauseBtn.addEventListener('click',()=>{
-  paused=!paused;pauseBtn.textContent=paused?'Play':'Pause';pauseBtn.setAttribute('aria-pressed',String(paused));
-  if(!paused&&!timer)timer=setInterval(()=>{if(!paused)step()},1100);
-});
-$('#burst').addEventListener('click',()=>{for(let i=0;i<12;i++){tick++;produce()}renderLog()});
+const setP=v=>{paused=v;pauseBtn.textContent=v?'Play':'Pause';pauseBtn.setAttribute('aria-pressed',String(v))};
+setP(paused);
+pauseBtn.addEventListener('click',()=>setP(!paused));
+$('#burst').addEventListener('click',()=>{burst+=12;burstAt=simNow;if(paused)setP(false);say('Burst of 12 messages. Billing has a consumer per partition and keeps up. Analytics has one consumer for all 3 partitions, so its lag grows, then shrinks as it catches up.',1)});
+$('#rewind').addEventListener('click',()=>{G[1].off=G[1].off.map((o,p)=>Math.max(lanes[p].recs[0].o,o-10));if(paused)setP(false);draw();
+  say('Analytics moved its offsets back by 10 (like seekToBeginning or kafka-consumer-groups --reset-offsets). The old messages are still in the log, so it reads them again. Billing is not affected.',1)});
+}
 
 /* ---------- playground ---------- */
 const st={p:6,c:4,mode:'range',dead:false};
