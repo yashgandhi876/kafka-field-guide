@@ -86,6 +86,9 @@ pre code{background:none;padding:0;overflow-wrap:normal;font:inherit}
 .callout{border:1px solid var(--co);background:var(--zone);border-radius:10px;padding:16px 18px;margin:18px 0;max-width:72ch}
 .callout b{font-family:var(--fd)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:16px 0}
+.term.pick{display:flex;flex-direction:column}.term.pick .go{margin:auto 0 0;padding-top:10px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+#agent-prompt pre{white-space:pre-wrap}#agent-prompt pre code{overflow-wrap:anywhere}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin:16px 0}
 .term{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
 .term h4{margin:0 0 4px;font:600 17px var(--fd)}
@@ -794,10 +797,46 @@ while (running) {
     <p>Reading gets you through the first interview round. Building gets you through the rest. These 13 labs go from "send one message" to transactions, tests and Kafka Streams, all in Java with Spring Boot. Each lab has a goal, steps, what to observe, and a full solution. Try it yourself before opening the solution.</p>
     <p>Every lab uses one small project and one record type. Tick each lab when you finish it; your progress is remembered in this browser.</p>
   </div>
+
+  <h3 id="starter">Get the starter project</h3>
+  <p class="read">The labs come with a ready-made Spring Boot project (<a href="https://github.com/yashgandhi876/kafka-labs-starter">kafka-labs-starter</a>). It has one package per lab with the boilerplate done and <code>TODO</code> comments marking where you write your code. Kafka runs in Docker, and <code>./lab 2</code> runs lab 2. Pick one way to get it. If you've never set up Kafka on your laptop, pick the browser.</p>
+  <div class="grid3">
+    <div class="term pick"><h4>In the browser</h4><p>Nothing to install. You need a free GitHub account. You get Java 21, Docker and a running Kafka in about 3 minutes. Free accounts get about 60 hours a month on this machine size; stop the codespace when you're done.</p><p class="go"><a class="btn" href="https://codespaces.new/yashgandhi876/kafka-labs-starter?quickstart=1">Open in Codespaces</a></p></div>
+    <div class="term pick"><h4>With an AI agent</h4><p>Paste the prompt below into Claude Code or Codex. It gets the project, starts Kafka, checks that a lab runs, and leaves the TODOs for you. You need Claude Code or Codex installed, plus Java 21 and Docker. On Windows, run the agent inside WSL 2.</p><p class="go"><a class="btn" href="#agent-prompt">Get the prompt</a></p></div>
+    <div class="term pick"><h4>Download the .zip</h4><p>Unzip it on Mac or Linux, or inside WSL 2 on Windows. Then run <code>chmod +x mvnw lab</code>, <code>docker compose up -d</code> and <code>./lab 2</code>. You need Java 21 and Docker.</p><p class="go"><a class="btn" href="https://github.com/yashgandhi876/kafka-labs-starter/archive/refs/heads/main.zip">Download the .zip</a></p></div>
+  </div>
+  <div class="codebox" id="agent-prompt"><div class="cap"><span>Prompt for Claude Code or Codex</span><button class="btn copy">Copy</button></div>
+<pre><code>Set up the Kafka Field Guide practice project on this computer so I can start the labs. Don't install software, change global settings, use sudo, or delete anything without asking me.
+
+1. Check that Docker is installed and running (docker info). On Linux, if docker says "permission denied", tell me and stop.
+2. On Windows, do everything inside WSL 2, in the WSL home folder (~), not under /mnt/c.
+3. Get the project into my home folder. If ~/kafka-labs-starter already exists, use it as it is and never delete or overwrite it. Otherwise run:
+   GIT_TERMINAL_PROMPT=0 git clone https://github.com/yashgandhi876/kafka-labs-starter.git ~/kafka-labs-starter
+   If git isn't available, download https://github.com/yashgandhi876/kafka-labs-starter/archive/refs/heads/main.zip, unzip it in ~ and use the kafka-labs-starter-main folder.
+   Then cd into the project and run: chmod +x mvnw lab
+   Use this project as it is. Don't create a new project and don't change any lab code.
+4. Check Java: run ./mvnw -v. The Java version it reports must be 21 or newer. If it's older (JAVA_HOME often points at an old JDK), tell me what to install or how to set JAVA_HOME for this session, and stop.
+5. Start Kafka. First run:
+   docker ps -a --filter name=^kafka$ --format '{{.Names}} {{.Image}} {{.Status}} {{.Ports}}'
+   If nothing is listed, run docker compose up -d. If it lists a running apache/kafka container with port 9092, use it and skip compose. If it's stopped or a different image, ask me what to do.
+   Then retry this every 3 seconds for up to 60 seconds until it works:
+   docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+   If it never works, show me docker logs --tail 30 kafka and stop.
+6. Download dependencies and compile: ./mvnw -q -DskipTests test-compile
+7. Smoke test. If something already listens on port 8080, tell me what it is and stop. Otherwise:
+   ./lab 3 &gt; /tmp/lab3.log 2&gt;&amp;1 &amp;
+   Wait up to 120 seconds for "Started PracticeApplication" in /tmp/lab3.log. If it doesn't appear, show me the end of the log and stop. Then run:
+   curl -s -o /dev/null -w "%{http_code}\n" -X POST localhost:8080/orders -H "Content-Type: application/json" -d '{"orderId":"o-1","customerId":"c-9","amount":499.0}'
+   It should print 202. Then stop the app by killing only the process listening on port 8080 (kill $(lsof -ti tcp:8080), or fuser -k 8080/tcp if lsof is missing).
+8. Ask me before adding this kt helper to my shell profile (~/.zshrc for zsh, otherwise ~/.bashrc). Add it only if grep -q 'kt()' on that file finds nothing:
+   kt() { if [ -t 0 ] &amp;&amp; [ -t 1 ]; then docker exec -it kafka /opt/kafka/bin/"$@"; else docker exec -i kafka /opt/kafka/bin/"$@"; fi; }
+9. Tell me the project's folder, that Kafka is running, and how to run a lab: ./lab N, with lab N's TODO comments in src/main/java/com/example/practice/labN/. Leave the TODOs for me. Don't fill them in or show me solutions.</code></pre></div>
+
   <div class="prog"><div class="track"><div class="fill" id="pfill"></div></div><span id="ptext"></span></div>
 
   <details class="labx" id="lab0" open><summary><span class="dn">✓</span><span>Lab 0 · Set up Kafka and the project</span><span class="lvl">10 min</span></summary><div class="body">
     <p><b>Goal:</b> a single-node Kafka 4.2 running in Docker (KRaft mode, no ZooKeeper) and a Spring Boot app connected to it.</p>
+    <p class="say">Using the <a href="#starter">starter project</a>? It already has this lab's files. Start Kafka with <code>docker compose up -d</code> and add the <code>kt</code> helper below (Codespaces and the AI prompt do both for you), then tick this lab and go to lab 1. The steps below are for building the project yourself.</p>
     <div class="codebox"><div class="cap"><span>docker-compose.yml</span><button class="btn copy">Copy</button></div>
 <pre><code>services:
   kafka:
@@ -809,7 +848,7 @@ while (running) {
     <div class="codebox"><div class="cap"><span>Shell helper</span><button class="btn copy">Copy</button></div>
 <pre><code>kt() { docker exec -it kafka /opt/kafka/bin/"$@"; }
 kt kafka-topics.sh --bootstrap-server localhost:9092 --list</code></pre></div>
-    <p>Create a project at start.spring.io with <b>Spring Web</b> and <b>Spring for Apache Kafka</b> (Java 17 or 21, Maven or Gradle). Later labs add <b>Spring Data JPA</b>, <b>H2</b> and <b>Testcontainers</b>.</p>
+    <p>Create a project at start.spring.io with <b>Spring Web</b> and <b>Spring for Apache Kafka</b> (Java 21, Maven or Gradle). Later labs add <b>Spring Data JPA</b>, <b>H2</b> and <b>Testcontainers</b>.</p>
     <div class="codebox"><div class="cap"><span>src/main/resources/application.yml</span><button class="btn copy">Copy</button></div>
 <pre><code>spring:
   kafka:
