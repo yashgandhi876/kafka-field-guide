@@ -296,6 +296,7 @@ code{border-radius:6px}
 .yg-foot nav{display:flex;flex-wrap:wrap;gap:6px 18px}
 .yg-foot a{color:var(--mute);text-decoration:none}.yg-foot a:hover{color:var(--ink)}
 @media (max-width:640px){.yg-top .yg-link.hide-sm{display:none}.strip .wrap{padding-block:36px 28px}.meta{text-align:left}}
+.yg-back{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:15px;font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap}.yg-back:hover{border-color:var(--co);color:var(--co);text-decoration:none}.yg-back:focus-visible{outline:3px solid var(--co);outline-offset:2px}@media print{.yg-back,.yg-bar{display:none!important}}
 /* Phones and touch screens: fingers need about 44px */
 @media (max-width:820px),(pointer:coarse){
 .nav a{display:inline-flex;align-items:center;min-height:44px;padding-block:0}
@@ -308,7 +309,7 @@ code{border-radius:6px}
 <body>
 
 <div class="yg-top"><div class="wrap">
-  <a class="yg-logo" href="https://yashgandhi.app/"><span class="yg-mono" aria-hidden="true">YG</span>Yash Gandhi</a>
+  <a class="yg-back" href="https://yashgandhi.app/" aria-label="Back to yashgandhi.app"><span aria-hidden="true">←</span> yashgandhi.app</a>
   <div class="yg-actions">
     <a class="yg-link hide-sm" href="https://yashgandhi.app/#work">All apps</a>
     <button class="yg-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
