@@ -296,6 +296,13 @@ code{border-radius:6px}
 .yg-foot nav{display:flex;flex-wrap:wrap;gap:6px 18px}
 .yg-foot a{color:var(--mute);text-decoration:none}.yg-foot a:hover{color:var(--ink)}
 @media (max-width:640px){.yg-top .yg-link.hide-sm{display:none}.strip .wrap{padding-block:36px 28px}.meta{text-align:left}}
+/* Phones and touch screens: fingers need about 44px */
+@media (max-width:820px),(pointer:coarse){
+.nav a{display:inline-flex;align-items:center;min-height:44px;padding-block:0}
+.yg-toggle{width:44px;height:44px}.yg-foot a{display:inline-flex;align-items:center;min-height:44px}
+.chk input{width:24px;height:24px;flex:none}
+}
+@media (max-width:640px){.labx>summary{flex-wrap:wrap;gap:4px 12px}.labx>summary>:nth-child(2){flex:1 1 0;min-width:0;overflow-wrap:anywhere}.labx>summary .lvl{flex:1 0 100%;margin:0;padding-left:34px}}
 </style>
 </head>
 <body>
