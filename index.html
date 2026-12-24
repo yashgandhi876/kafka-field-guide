@@ -85,6 +85,8 @@ pre code{background:none;padding:0;overflow-wrap:normal;font:inherit}
 /* blocks */
 .callout{border:1px solid var(--co);background:var(--zone);border-radius:10px;padding:16px 18px;margin:18px 0;max-width:72ch}
 .callout b{font-family:var(--fd)}
+.plain{background:light-dark(#eef0ff,#1d2140);border-radius:16px;padding:14px 18px;margin:12px 0 18px;max-width:72ch}
+.plain>b:first-child{display:block;font:600 14px var(--fd);color:var(--co);margin-bottom:2px}.plain code{background:none;padding:0}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin:16px 0}
 .term.pick{display:flex;flex-direction:column}.term.pick .go{margin:auto 0 0;padding-top:10px}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}
@@ -416,6 +418,15 @@ code{border-radius:6px}
     <div class="term"><h4>Consumer</h4><p>A client that reads records by <b>pulling</b> (polling) from brokers. Pull means a slow consumer is never flooded; it just falls behind.</p><p class="an">Like the reader who opens the paper when ready.</p></div>
     <div class="term"><h4>Consumer group</h4><p>Consumers sharing a <code>group.id</code>. Kafka gives each partition to exactly one member of the group, so the group shares the work. Different groups each get all the data.</p><p class="an">Like a team splitting the mail: each letter goes to one teammate, but every team gets its own copy.</p></div>
   </div>
+  <h3>The same words in one small story</h3>
+  <ol class="steps">
+    <li>Rhea orders tea. The Order service is the <b>producer</b>. It writes a <b>record</b> with key <code>rhea</code> and value <code>{"item":"tea","total":250}</code> to the <b>topic</b> <code>orders</code>.</li>
+    <li>The key decides the <b>partition</b>, let's say partition 1. The record goes to the end of it and gets the next free number, <b>offset</b> 42.</li>
+    <li>The <b>broker</b> that leads partition 1 stores it, and two other brokers copy it.</li>
+    <li>In the <b>consumer group</b> <code>billing</code>, one consumer is in charge of partition 1. It reads offset 42, charges Rhea and moves the group's bookmark to 43, the next one to read.</li>
+    <li>The group <code>analytics</code> reads offset 42 as well, perhaps an hour later. It has its own bookmark, so nobody is in anybody's way.</li>
+    <li>The record stays at offset 42 until its time is up (7 days by default). Reading it didn't remove it.</li>
+  </ol>
 </div></section>
 
 <!-- BIG PICTURE MAP -->
@@ -454,7 +465,7 @@ code{border-radius:6px}
           <div id="bmParts"></div>
         </div>
         <div class="btop dlt">
-          <h4>Topic <code>orders.DLT</code><small>dead letter topic: messages that kept failing</small></h4>
+          <h4>Topic <code>orders-dlt</code><small>dead letter topic: messages that kept failing</small></h4>
           <div class="bpart"><span class="pl">DLT</span><div class="mcells" id="bmdc"></div></div>
         </div>
       </div>
@@ -506,11 +517,11 @@ code{border-radius:6px}
       <p>A separate topic where messages go after they <b>keep failing</b>, for example bad JSON or a missing customer. In Kafka it's usually called a <b>dead letter topic (DLT)</b>. Without one you only have two bad choices: skip the message and lose it, or retry forever and block the whole partition behind it. Try both with the switches above.</p>
       <ul class="read" style="padding-left:20px;margin:10px 0 0;font-size:15.5px">
         <li><b>Kafka has no built-in DLQ</b>, unlike SQS or RabbitMQ. It's a client-side pattern. In Spring it's <code>DeadLetterPublishingRecoverer</code>; in Kafka Connect it's <code>errors.deadletterqueue.topic.name</code>.</li>
-        <li>By default Spring writes to <code>&lt;topic&gt;.DLT</code>, to the <b>same partition number</b> as the original, so the DLT needs at least as many partitions.</li>
+        <li>By default Spring writes to <code>&lt;topic&gt;-dlt</code> (before Spring Kafka 3.3 it was <code>&lt;topic&gt;.DLT</code>), to the <b>same partition number</b> as the original, so the DLT needs at least as many partitions.</li>
         <li>It adds headers that explain the failure: <code>kafka_dlt-exception-message</code>, <code>kafka_dlt-original-topic</code>, <code>kafka_dlt-original-offset</code> and more.</li>
         <li>Errors that will never succeed (a <code>DeserializationException</code>, for example) skip the retries and go straight to the DLT.</li>
         <li>Then someone looks at the DLT: alert on it, fix the bug, and <b>replay</b> the messages by publishing them back to the main topic.</li>
-        <li>If two services read the same topic, give each its own DLT (for example <code>orders.billing.DLT</code>), so you know whose processing failed.</li>
+        <li>If two services read the same topic, give each its own DLT (for example <code>orders-billing-dlt</code>), so you know whose processing failed.</li>
       </ul>
       <p class="an" style="margin-top:10px">Build it yourself in <a href="#lab5">Lab 5</a> (DLT) and <a href="#lab8">Lab 8</a> (retry topics).</p>
     </div>
@@ -520,13 +531,14 @@ code{border-radius:6px}
 <!-- WRITE PATH -->
 <section id="write"><div class="wrap">
   <h2>What happens when you call <code>send()</code></h2>
+  <div class="plain"><b>In plain words</b><code>send()</code> doesn't send right away. It puts your message in an outgoing tray. A worker in the background empties the tray into vans, because one full van is cheaper than a hundred trips with one letter each.</div>
   <p class="read">This is the order of events inside the producer and the broker. Interviewers love asking you to walk through it.</p>
   <ol class="steps">
     <li><b>Serialize.</b> The key and value become bytes using the configured serializers (for example <code>StringSerializer</code> or an Avro serializer).</li>
-    <li><b>Pick a partition.</b> If you named a partition, that one. If the record has a key, <code>murmur2(key) % numPartitions</code>, so the same key always lands in the same partition. If there is no key, the built-in partitioner fills one partition's batch, then moves to the next ("sticky" partitioning) to get bigger batches.</li>
+    <li><b>Pick a partition.</b> If you named a partition, that one. If the record has a key, Kafka turns the key into a number (with a function called murmur2) and takes the remainder after dividing by the number of partitions: <code>murmur2(key) % numPartitions</code>. The same key gives the same number, so it always lands in the same partition. If there is no key, the built-in partitioner fills one partition's batch, then moves to the next ("sticky" partitioning) to get bigger batches.</li>
     <li><b>Batch.</b> The record joins a batch for that partition in memory. A batch is sent when it reaches <code>batch.size</code> (16 KB) or after <code>linger.ms</code> (5 ms by default since Kafka 4.0, it was 0 before).</li>
     <li><b>Compress and send.</b> A background sender thread compresses the batch (if <code>compression.type</code> is set) and sends it to the broker that leads that partition.</li>
-    <li><b>Leader appends.</b> The leader writes the batch to the end of its log. It lands in the OS page cache; Kafka relies on replication, not an fsync per message, for safety.</li>
+    <li><b>Leader appends.</b> The leader writes the batch to the end of its log. It first lands in the operating system's memory (the page cache) and reaches the disk a little later. Kafka doesn't force every message to disk (an fsync). It stays safe because other brokers hold copies.</li>
     <li><b>Followers copy.</b> Follower replicas fetch the new data. Once every in-sync replica has it, the <b>high watermark</b> moves forward and consumers can see it.</li>
     <li><b>Acknowledge.</b> The leader replies according to <code>acks</code>: immediately, after its own write, or after all in-sync replicas have it.</li>
     <li><b>Retry if needed.</b> On a temporary error the producer retries. The idempotent producer attaches a producer ID and a sequence number, so the broker drops duplicates from retries.</li>
@@ -537,9 +549,11 @@ code{border-radius:6px}
 <!-- DURABILITY -->
 <section id="durability" class="zone"><div class="wrap">
   <h2>Replication and durability</h2>
+  <div class="plain"><b>In plain words</b>Keep the same notebook on three machines. One is the original (the <b>leader</b>) and the others copy from it (<b>followers</b>). The <b>ISR</b> is the list of notebooks that are up to date. If the original is lost, one from that list takes over.</div>
   <div class="read">
     <p>Every partition is copied to <b>replication factor</b> brokers, usually 3. One copy is the leader, the rest are followers. A follower that is keeping up (has fetched within <code>replica.lag.time.max.ms</code>, 30 seconds) is in the <b>ISR</b>, the in-sync replica set. Only ISR members can become leader in a normal election.</p>
-    <p>Two numbers tell you where a partition stands. The <b>log end offset (LEO)</b> is the next offset a replica will write. The <b>high watermark (HW)</b> is the highest offset that every ISR member has. Consumers only ever read up to the high watermark, so they never see a record that could vanish in a failover.</p>
+    <p>Two numbers tell you where a partition stands. The <b>log end offset (LEO)</b> is the next offset a replica will write. The <b>high watermark (HW)</b> marks how far <i>every</i> ISR member has copied. Consumers only read below that mark, so they never see a record that could vanish when a leader dies.</p>
+    <p>An example: the leader and follower A have offsets 0 to 7, but follower B only has 0 to 5. The leader's log end offset is 8, because that is where it writes next. The high watermark is 6, because 6 is the first record that somebody is still missing. Consumers can read 0 to 5. When B catches up, the mark moves to 8.</p>
   </div>
   <h3>Try it: replication, acks and a leader crash</h3>
   <p class="read">Send a few records and watch followers copy the leader. Solid cells are below the high watermark (safe, visible to consumers); dashed cells are not yet copied everywhere. Then tick "Crash the leader" and send again with <code>acks=1</code>, and once more with <code>acks=all</code>. Compare what happens to the record.</p>
@@ -576,31 +590,35 @@ code{border-radius:6px}
 <!-- CONSUMERS -->
 <section id="consumers"><div class="wrap">
   <h2>How consumers and groups work</h2>
+  <div class="plain"><b>In plain words</b>A consumer reads a few pages, does the work, and moves its bookmark. The bookmark is kept in Kafka, not in the consumer. So if the consumer dies, another one opens the book at the same place.</div>
   <div class="read">
     <p>A consumer runs a loop: <code>poll()</code> a batch of records, process them, commit the offsets, repeat. It <b>pulls</b>; the broker never pushes.</p>
     <p>Each group has a <b>group coordinator</b>, a broker that tracks members and stores the group's committed offsets in the internal topic <code>__consumer_offsets</code> (50 partitions, compacted). When a consumer restarts, it resumes from its last committed offset. If the group has no committed offset yet, <code>auto.offset.reset</code> decides: <code>latest</code> (default, only new records) or <code>earliest</code> (from the beginning).</p>
   </div>
   <h3>Rebalancing</h3>
+  <div class="plain"><b>In plain words</b>Four people sort the mail, and one goes home. Their pile has to be shared among the other three. That is a rebalance. In the old way, everybody puts all their mail down first. In the new way, only the pile without an owner moves.</div>
   <div class="read">
     <p>A <b>rebalance</b> redistributes partitions among group members. It happens when a consumer joins, leaves, crashes, or is too slow, and when partitions are added to a subscribed topic.</p>
     <p>Kafka decides a consumer is dead in two ways. It stops sending heartbeats for <code>session.timeout.ms</code> (45 s), or it does not call <code>poll()</code> again within <code>max.poll.interval.ms</code> (5 min) because processing a batch took too long. The second is the classic cause of "my consumer keeps getting kicked out".</p>
     <ul class="read">
       <li><b>Eager rebalance</b> (old <code>RangeAssignor</code>, <code>RoundRobinAssignor</code>): everyone gives up all partitions, then gets new ones. The whole group pauses.</li>
       <li><b>Cooperative rebalance</b> (<code>CooperativeStickyAssignor</code>): only the partitions that must move are revoked. Others keep working.</li>
-      <li><b>New consumer protocol, KIP-848</b> (GA in Kafka 4.0, opt in with <code>group.protocol=consumer</code>): the broker computes assignments and hands them out incrementally. No global sync barrier, much faster and calmer rebalances.</li>
+      <li><b>New consumer protocol, KIP-848</b> (GA in Kafka 4.0, opt in with <code>group.protocol=consumer</code>): the broker computes assignments and hands them out incrementally. Nobody has to stop and wait for the whole group, so rebalances are faster and calmer.</li>
       <li><b>Static membership</b> (<code>group.instance.id</code>): a consumer that restarts within the session timeout gets its old partitions back without a rebalance. Great for rolling deploys on Kubernetes.</li>
     </ul>
   </div>
   <h3>Committing offsets</h3>
+  <div class="plain"><b>In plain words</b>To <b>commit</b> means to save the bookmark. A committed offset of 42 means “everything before 42 is done, start at 42 next time”.</div>
   <div class="read">
     <p>With <code>enable.auto.commit=true</code> (the default), offsets are committed every 5 seconds in the background during <code>poll()</code>. It is simple, but if you hand records to another thread, a commit can happen before processing finishes, and a crash then loses those records. Most production code turns it off and calls <code>commitSync()</code> or <code>commitAsync()</code> after processing.</p>
-    <p><b>Consumer lag</b> is how far behind a group is: the partition's latest offset minus the group's committed offset. It is the single most important consumer metric. Check it with <code>kafka-consumer-groups.sh --describe --group billing</code>.</p>
+    <p><b>Consumer lag</b> is how far behind a group is: the partition's latest offset minus the group's committed offset. If the partition is at 1,000 and the group is at 940, the lag is 60. A lag of 60 that shrinks is fine. A lag that keeps growing means you can't keep up. It is the single most important consumer metric. Check it with <code>kafka-consumer-groups.sh --describe --group billing</code>.</p>
   </div>
 </div></section>
 
 <!-- SEMANTICS -->
 <section id="semantics" class="zone"><div class="wrap">
   <h2>Delivery guarantees</h2>
+  <div class="plain"><b>In plain words</b>Kafka can't see whether your work is done. It only knows your bookmark. Move the bookmark first and then crash, and a message is <b>skipped</b>. Do the work first and crash before moving the bookmark, and it is done <b>twice</b>. You can make “twice” harmless. You can't bring back “skipped”. So most teams choose at least once.</div>
   <div class="tbl"><table class="stack">
     <thead><tr><th>Guarantee</th><th>Meaning</th><th>How you get it</th></tr></thead>
     <tbody>
@@ -609,6 +627,7 @@ code{border-radius:6px}
       <tr><td><b>Exactly once</b></td><td>Effect happens once</td><td>Idempotent producer plus transactions, consumers with <code>isolation.level=read_committed</code>. Applies to Kafka-to-Kafka flows.</td></tr>
     </tbody>
   </table></div>
+  <p class="read"><b>Idempotent</b> means that doing it twice changes no more than doing it once. “Set order 981 to PAID” is idempotent. “Take ₹250 from the account” isn't, so remember which event ids you have already handled and skip those.</p>
   <h3>Watch it: when you commit decides what a crash does</h3>
   <p class="read">A consumer reads offsets 0 to 5 and crashes while handling offset 3. Press Play for each mode. The counter under each record shows how many times it was processed.</p>
   <div class="demo">
@@ -625,17 +644,27 @@ code{border-radius:6px}
     <p class="dcap" id="ccap"></p>
   </div>
   <h3>How exactly-once really works</h3>
+  <div class="plain"><b>In plain words</b>Put the results and the bookmark in one envelope. Kafka delivers the whole envelope or nothing. So you never get a result without the moved bookmark, or the other way round.</div>
   <div class="read">
     <p><b>Idempotent producer</b> (on by default since 3.0): the broker gives each producer an ID, and the producer numbers every batch per partition. A retried batch with an old number is discarded. This removes duplicates caused by retries, for one producer session.</p>
-    <p><b>Transactions</b> extend this across partitions and restarts. You set a <code>transactional.id</code>. In a consume-process-produce loop, the producer writes output records <i>and</i> the consumer's offsets (via <code>sendOffsetsToTransaction</code>) in one atomic transaction. Either all of it is visible or none of it. If an old instance with the same <code>transactional.id</code> wakes up, its epoch is stale and it is fenced off.</p>
+    <p><b>Transactions</b> extend this across partitions and restarts. You set a <code>transactional.id</code>. In a consume-process-produce loop, the producer writes output records <i>and</i> the consumer's offsets (via <code>sendOffsetsToTransaction</code>) in one atomic transaction. Either all of it is visible or none of it. If an old instance with the same <code>transactional.id</code> wakes up, Kafka sees that a newer one has taken over and refuses its writes. This is called <b>fencing</b>, and the version number it compares is the <b>epoch</b>.</p>
     <p>Consumers using <code>read_committed</code> only read up to the <b>last stable offset</b>, skipping aborted data. Kafka Streams wraps all of this in one setting: <code>processing.guarantee=exactly_once_v2</code>.</p>
   </div>
   <div class="callout"><b>The honest limit:</b> exactly-once covers reads and writes inside Kafka. If your consumer also charges a card or writes to Postgres, Kafka cannot roll that back. Use an idempotent consumer (store processed event IDs, or upsert by key) or the transactional outbox pattern.</div>
+  <h3>The outbox pattern in four steps</h3>
+  <p class="read">The problem: your service saves an order in its database and then sends an event to Kafka. If it crashes in between, the order exists but nobody hears about it.</p>
+  <ol class="steps">
+    <li>In <b>one database transaction</b>, save the order and also a row in a table called <code>outbox</code>: “tell Kafka about order 981”. Either both are saved or neither.</li>
+    <li>A separate worker reads the outbox and publishes each row to Kafka.</li>
+    <li>When Kafka confirms, the worker marks the row as sent.</li>
+    <li>If the worker crashes between steps 2 and 3, it sends the row again. So the event may arrive twice, but it is never lost, and an idempotent consumer handles the rest.</li>
+  </ol>
 </div></section>
 
 <!-- STORAGE -->
 <section id="storage"><div class="wrap">
   <h2>Storage, retention and why Kafka is fast</h2>
+  <div class="plain"><b>In plain words</b>There are two ways to tidy up. <b>Delete</b> throws away old newspapers after a week. <b>Compact</b> is an address book: for each person you keep only the newest address.</div>
   <div class="grid2">
     <div class="term"><h4>Retention by delete</h4><p><code>cleanup.policy=delete</code> (default) removes whole old segments once they pass <code>retention.ms</code> (7 days) or the partition passes <code>retention.bytes</code>. Reading does not delete anything.</p></div>
     <div class="term"><h4>Log compaction</h4><p><code>cleanup.policy=compact</code> keeps at least the <i>latest</i> record for each key and drops older ones. A record with a null value is a <b>tombstone</b>: it deletes the key after <code>delete.retention.ms</code> (24 h). Used for <code>__consumer_offsets</code>, changelogs and "current state" topics like customer profiles.</p></div>
@@ -650,10 +679,11 @@ code{border-radius:6px}
     <p class="dcap" id="kcap">Before compaction: K1 has three values, K2 was deleted with a tombstone.</p>
   </div>
   <h3>Why it can move millions of messages a second</h3>
+  <div class="plain"><b>In plain words</b>Kafka does very little for each message. It adds it to the end of a file and passes it on in big packs, without unpacking them.</div>
   <ul class="read">
-    <li><b>Sequential disk I/O.</b> Appending to the end of a file is fast even on spinning disks. No random seeks, no B-tree updates.</li>
+    <li><b>Sequential disk I/O.</b> Adding to the end of a file is fast even on old spinning disks, because the disk never has to jump around.</li>
     <li><b>OS page cache.</b> Kafka lets the operating system cache recent data in RAM. Consumers that keep up read from memory.</li>
-    <li><b>Zero-copy.</b> Data goes from page cache to the network socket with the <code>sendfile</code> system call, skipping the JVM heap. With TLS encryption this optimization is lost, because the data must be encrypted in user space.</li>
+    <li><b>Zero-copy.</b> Data goes from page cache to the network socket with the <code>sendfile</code> system call, without first copying it into Kafka's own memory. With TLS encryption this shortcut is lost, because Kafka has to encrypt the data itself.</li>
     <li><b>Batching and compression.</b> Records travel in batches, compressed once by the producer (<code>lz4</code>, <code>zstd</code>, <code>snappy</code>, <code>gzip</code>) and stored compressed.</li>
     <li><b>Partitioning.</b> Work spreads over many brokers, disks and consumers in parallel.</li>
     <li><b>Dumb broker, smart client.</b> The broker does not track per-message acknowledgements; consumers just remember an offset.</li>
@@ -692,6 +722,7 @@ code{border-radius:6px}
     </tbody>
   </table></div>
   <h3>Share groups, explained</h3>
+  <div class="plain"><b>In plain words</b>A consumer group is a supermarket: every lane has one cashier, and an extra cashier without a lane has nothing to do. A share group is the single queue at a bank: whoever is free takes the next person.</div>
   <div class="read">
     <p>In a normal consumer group, one partition belongs to one consumer, so 6 partitions means at most 6 busy consumers. A <b>share group</b> drops that rule. Many consumers can read from the same partition at once, and each record is acknowledged one by one: <b>accept</b> (done), <b>release</b> (give it to someone else), <b>reject</b> (cannot be processed) or <b>renew</b> (I need more time). Records are locked to a consumer for a short time and redelivered if not acknowledged, with a delivery-count limit so a poison message does not loop forever.</p>
     <p>The trade-off: you lose per-partition ordering. Use share groups for independent jobs such as sending emails or resizing images, where you want to scale workers past the partition count. Keep regular consumer groups when order matters.</p>
@@ -701,6 +732,7 @@ code{border-radius:6px}
 <!-- ECOSYSTEM -->
 <section id="ecosystem" class="zone"><div class="wrap">
   <h2>The ecosystem around Kafka</h2>
+  <div class="plain"><b>In plain words</b>Kafka itself only stores and passes on messages. Other tools do the rest. Connect moves data in and out, Streams and Flink calculate with it, and a Schema Registry makes sure both sides agree on the format.</div>
   <div class="grid3">
     <div class="term"><h4>Kafka Connect</h4><p>A framework for moving data in and out of Kafka without writing code. Source connectors read from databases, files or SaaS tools; sink connectors write to Elasticsearch, S3, warehouses. Debezium is the best-known source connector for change data capture (CDC) from MySQL or Postgres.</p></div>
     <div class="term"><h4>Kafka Streams</h4><p>A Java library (not a cluster) for stream processing: filter, map, join, window and aggregate. A <b>KStream</b> is a stream of events; a <b>KTable</b> is the latest value per key. Local state stores are backed up to compacted changelog topics.</p></div>
@@ -759,7 +791,7 @@ try (KafkaConsumer&lt;String, String&gt; consumer = new KafkaConsumer&lt;&gt;(c)
 class KafkaConfig {
     @Bean
     DefaultErrorHandler errorHandler(KafkaTemplate&lt;Object, Object&gt; template) {
-        var recoverer = new DeadLetterPublishingRecoverer(template);   // sends to orders.DLT
+        var recoverer = new DeadLetterPublishingRecoverer(template);   // sends to orders-dlt
         var handler = new DefaultErrorHandler(recoverer, new FixedBackOff(1000L, 3)); // 3 retries, 1 s apart
         handler.addNotRetryableExceptions(DeserializationException.class);            // poison pill: skip retries
         return handler;
@@ -996,22 +1028,22 @@ void track(ConsumerRecord&lt;String, OrderEvent&gt; r) {
 
   <details class="labx" id="lab5"><summary><span class="dn">✓</span><span>Lab 5 · Poison pills, retries and a dead-letter topic</span><span class="lvl">Intermediate</span></summary><div class="body">
     <p><b>Goal:</b> one broken message must not stop the partition.</p>
-    <ol><li>With the console producer, send the text <code>not-json</code> to <code>orders</code>. Because of <code>ErrorHandlingDeserializer</code>, the app logs an error instead of looping forever. (Remove it from the config once to see the crash loop it prevents.)</li><li>Make the billing listener throw when <code>amount &lt; 0</code>.</li><li>Configure a <code>DefaultErrorHandler</code>: 3 retries 1 second apart, then publish to <code>orders.DLT</code>. Deserialization errors skip retries.</li><li>Add a listener on <code>orders.DLT</code> that prints the original exception from the headers.</li></ol>
-    <h4>What to observe</h4><p>A negative order is tried 4 times (1 + 3 retries), then lands in <code>orders.DLT</code> on the same partition number, and the next orders keep flowing. Note that retries block the partition while they run.</p>
+    <ol><li>With the console producer, send the text <code>not-json</code> to <code>orders</code>. Because of <code>ErrorHandlingDeserializer</code>, the app logs an error instead of looping forever. (Remove it from the config once to see the crash loop it prevents.)</li><li>Make the billing listener throw when <code>amount &lt; 0</code>.</li><li>Configure a <code>DefaultErrorHandler</code>: 3 retries 1 second apart, then publish to <code>orders-dlt</code>. Deserialization errors skip retries.</li><li>Add a listener on <code>orders-dlt</code> that prints the original exception from the headers.</li></ol>
+    <h4>What to observe</h4><p>A negative order is tried 4 times (1 + 3 retries), then lands in <code>orders-dlt</code> on the same partition number, and the next orders keep flowing. Note that retries block the partition while they run.</p>
     <details class="sol"><summary>Show solution</summary>
     <div class="codebox"><div class="cap"><span>ErrorHandlingConfig.java</span><button class="btn copy">Copy</button></div>
 <pre><code>@Configuration
 class ErrorHandlingConfig {
     @Bean
     DefaultErrorHandler errorHandler(KafkaTemplate&lt;Object, Object&gt; template) {
-        var recoverer = new DeadLetterPublishingRecoverer(template);       // topic + ".DLT", same partition
+        var recoverer = new DeadLetterPublishingRecoverer(template);       // topic + "-dlt", same partition
         var handler = new DefaultErrorHandler(recoverer, new FixedBackOff(1000L, 3L));
         handler.addNotRetryableExceptions(DeserializationException.class, IllegalArgumentException.class);
         return handler;                                                    // Boot wires it into the container factory
     }
 }
 
-@KafkaListener(topics = "orders.DLT", groupId = "dlt-inspector")
+@KafkaListener(topics = "orders-dlt", groupId = "dlt-inspector")
 void dlt(ConsumerRecord&lt;String, byte[]&gt; r,
          @Header(KafkaHeaders.DLT_EXCEPTION_MESSAGE) String error) {
     log.warn("DLT p{} off{} reason: {}", r.partition(), r.offset(), error);
@@ -1249,6 +1281,14 @@ kt kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic customer-
 <!-- CONFIGS -->
 <section id="configs"><div class="wrap">
   <h2>Config cheat sheet</h2>
+  <h3>If you only remember five</h3>
+  <ul class="read">
+    <li><code>acks=all</code>: wait until the copies are safe (this is the default).</li>
+    <li><code>replication.factor=3</code> with <code>min.insync.replicas=2</code>: one broker can fail and nothing is lost.</li>
+    <li><code>enable.auto.commit=false</code>: move the bookmark yourself, after the work is done. Spring already does this for you.</li>
+    <li><code>max.poll.interval.ms</code>: if your work is slow, raise this or read fewer records at a time with <code>max.poll.records</code>.</li>
+    <li><code>auto.offset.reset</code>: a brand-new group skips old messages unless you set it to <code>earliest</code>.</li>
+  </ul>
   <p class="read">Defaults are for Apache Kafka 4.x clients and brokers.</p>
   <h3>Producer</h3>
   <div class="tbl"><table class="stack">
@@ -1806,12 +1846,12 @@ const QS=[
 ['Intermediate','What is log compaction, and what is a tombstone?','<p>With <code>cleanup.policy=compact</code>, a background cleaner rewrites old segments keeping only the latest record per key. The topic becomes a snapshot of current state that you can rebuild from. A tombstone is a record with a key and a null value: it marks the key as deleted, and the tombstone itself is removed after <code>delete.retention.ms</code>. Used for <code>__consumer_offsets</code>, Kafka Streams changelogs, and topics like "latest customer profile".</p>','Keeps the latest value per key; a null value deletes the key.'],
 ['Intermediate','Why is Kafka so fast?','<p>Sequential appends to disk, which are fast even on HDDs. Heavy use of the OS page cache instead of a JVM cache. Zero-copy transfer from page cache to socket with <code>sendfile</code>. Batching and compression end to end, so the broker stores compressed batches as received. Partitioning spreads load across brokers and consumers. And the broker keeps no per-message state; consumers track their own offsets.</p>','Sequential I/O, page cache, zero-copy, batching, compression, partitioning.'],
 ['Intermediate','How does producer batching work, and how would you tune for throughput or latency?','<p>The producer groups records per partition into batches. A batch is sent when it reaches <code>batch.size</code> or when <code>linger.ms</code> expires. For throughput: increase <code>linger.ms</code> (10 to 50 ms), increase <code>batch.size</code> (64 to 256 KB), enable <code>lz4</code> or <code>zstd</code> compression. For low latency: keep <code>linger.ms</code> small. Watch <code>buffer.memory</code>; when it fills, <code>send()</code> blocks for up to <code>max.block.ms</code>.</p>','Bigger batches and some linger for throughput; small linger for latency.'],
-['Intermediate','What are the high watermark and log end offset?','<p>The log end offset (LEO) is the offset of the next record a replica will write. The high watermark (HW) is the highest offset replicated to all in-sync replicas. Consumers can read only below the HW, so they never see data that could be lost if the leader fails. With transactions there is also the last stable offset (LSO), the limit for <code>read_committed</code> consumers.</p>','HW = fully replicated point; consumers read only up to it.'],
+['Intermediate','What are the high watermark and log end offset?','<p>The log end offset (LEO) is the offset of the next record a replica will write. The high watermark (HW) marks how far all in-sync replicas have copied. Consumers can read only below the HW, so they never see data that could be lost if the leader fails. With transactions there is also the last stable offset (LSO), the limit for <code>read_committed</code> consumers.</p>','HW = fully replicated point; consumers read only up to it.'],
 ['Intermediate','What is consumer lag, and how do you monitor it?','<p>Lag is the difference between the latest offset in a partition and the group\'s committed offset: how many records are waiting. Monitor with <code>kafka-consumer-groups.sh --describe</code>, the consumer metric <code>records-lag-max</code>, or tools like Burrow, Kafka Exporter with Prometheus and Grafana, or your cloud provider\'s console. Alert on lag that keeps growing, not on a fixed number, and also on time lag (how old the oldest unprocessed record is).</p>','Latest offset minus committed offset; alert when it keeps growing.'],
 ['Intermediate','Can you reduce the number of partitions of a topic?','<p>No. Kafka only lets you increase partitions. Even increasing has a catch: <code>hash(key) % N</code> changes, so new records for an existing key may land in a different partition, which breaks per-key ordering during the transition and confuses stateful consumers. To reduce, create a new topic with fewer partitions and migrate producers and consumers to it.</p>','No; you can only add partitions, and adding changes key placement.'],
 ['Intermediate','What happens when a broker fails?','<p>The controller notices the broker stopped heartbeating, removes it from the ISR of its partitions, and elects a new leader from the remaining ISR for every partition it led. Clients get a metadata refresh and reconnect to the new leaders; producers retry their in-flight batches. With RF=3 and min ISR=2, nothing is lost and writes continue. When the broker returns, its replicas catch up and rejoin the ISR, and a preferred-leader election can move leadership back.</p>','Controller elects new leaders from the ISR; clients retry and carry on.'],
 ['Intermediate','What is unclean leader election?','<p>If every ISR member for a partition is down, Kafka can wait for one to return (consistent but unavailable), or, with <code>unclean.leader.election.enable=true</code>, promote an out-of-sync replica (available but loses the records it missed). It is off by default. Turn it on only for data where availability matters more than completeness, such as metrics.</p>','Promoting a lagging replica: trades data loss for availability.'],
-['Intermediate','What is a dead-letter topic, and how do you implement one?','<p>A topic where records that cannot be processed are sent after retries fail, so one bad record does not block a partition forever. In Spring Kafka, configure a <code>DefaultErrorHandler</code> with a <code>DeadLetterPublishingRecoverer</code> and a back-off; failed records go to <code>topic.DLT</code> with headers describing the exception. For non-blocking retries, <code>@RetryableTopic</code> creates retry topics with delays. Someone must monitor and replay the DLT.</p>','A parking topic for records that keep failing, so the partition keeps moving.'],
+['Intermediate','What is a dead-letter topic, and how do you implement one?','<p>A topic where records that cannot be processed are sent after retries fail, so one bad record does not block a partition forever. In Spring Kafka, configure a <code>DefaultErrorHandler</code> with a <code>DeadLetterPublishingRecoverer</code> and a back-off; failed records go to <code>&lt;topic&gt;-dlt</code> with headers describing the exception. For non-blocking retries, <code>@RetryableTopic</code> creates retry topics with delays. Someone must monitor and replay the DLT.</p>','A parking topic for records that keep failing, so the partition keeps moving.'],
 ['Intermediate','How do you replay messages or reprocess from a point in time?','<p>Stop the consumers, then reset the group\'s offsets: <code>kafka-consumer-groups.sh --group billing --topic orders --reset-offsets --to-datetime 2026-12-01T00:00:00.000 --execute</code>. Other options: <code>--to-earliest</code>, <code>--shift-by -1000</code>, <code>--to-offset</code>. In code, use <code>seek()</code>, <code>seekToBeginning()</code> or <code>offsetsForTimes()</code>. Alternatively start a new consumer group that reads from earliest. Processing must be idempotent because you will see records again.</p>','Reset offsets with kafka-consumer-groups.sh or seek() in code.'],
 ['Intermediate','How do you send large messages?','<p>The default limit is about 1 MB. You can raise <code>message.max.bytes</code> on the broker (or <code>max.message.bytes</code> per topic), <code>max.request.size</code> on the producer and fetch sizes on the consumer, but big messages hurt memory and latency. The usual answer is the claim-check pattern: store the payload in S3 or a blob store and send a reference. Compression also helps for text payloads.</p>','Prefer storing the payload elsewhere and sending a pointer.'],
 // Senior
@@ -1882,7 +1922,7 @@ function render(){
       g.m.map(m=>'<div class="bcon '+(m.alive?m.cls:'dead')+'" id="bm-'+m.id+'"><b>'+m.n+'</b><small>'+(m.alive?(m.own.length?'reads P'+m.own.join(', P'):'idle, no partition'):'crashed')+'</small><span class="st">'+(m.alive?m.st:'down: its partitions have no reader')+'</span></div>').join('')+'</div>';
   }).join('');
   const gid=BM.mode==='diff'?'billing          # analytics-service uses "analytics"':'orders-app       # the same in every service: they now share the work';
-  const eh={dlt:'    return new DefaultErrorHandler(\n        new DeadLetterPublishingRecoverer(template),   // after the last retry: publish to orders.DLT\n        new FixedBackOff(1000L, 3));                   // 3 retries, 1 s apart',
+  const eh={dlt:'    return new DefaultErrorHandler(\n        new DeadLetterPublishingRecoverer(template),   // after the last retry: publish to orders-dlt\n        new FixedBackOff(1000L, 3));                   // 3 retries, 1 s apart',
     skip:'    return new DefaultErrorHandler(\n        new FixedBackOff(1000L, 3));   // 3 retries, then log the error and skip the message',
     block:'    return new DefaultErrorHandler(\n        new FixedBackOff(1000L, FixedBackOff.UNLIMITED_ATTEMPTS));   // never gives up: the partition is stuck'}[BM.fail];
   byId('bmCfg').textContent='# application.yml\nspring:\n  kafka:\n    bootstrap-servers: broker1:9092,broker2:9092,broker3:9092\n    producer:\n      acks: all                  # wait for every in-sync replica\n    consumer:\n      group-id: '+gid+'\n      auto-offset-reset: earliest  # only used when the group has no committed offset\n    listener:\n      ack-mode: record           # commit the offset after each message\n\n// Error handling (Spring Boot wires this bean into every @KafkaListener)\n@Bean\nDefaultErrorHandler errorHandler(KafkaTemplate<Object, Object> template) {\n'+eh+'\n}';
@@ -1903,9 +1943,9 @@ async function drain(g,p,gen,got){
     for(let i=1;i<=3;i++){m.st='✗ threw an exception · retry '+i+' of 3';m.cls='err';render();await sleep(550);if(gen!==BM.gen)return}
     if(BM.fail==='block'){m.st='✗ stuck on P'+p+' offset '+r.o+', retrying forever';g.blk[p]=true;render();return}
     if(BM.fail==='dlt'){
-      m.st='→ publishing to orders.DLT';render();
+      m.st='→ publishing to orders-dlt';render();
       await fly(stage,byId('bm-'+m.id),byId('bmdc'),'☠','bad');if(gen!==BM.gen)return;
-      BM.dlt.push({p,o:r.o,g:g.id});m.st='☠ parked in orders.DLT, offset committed, moving on';
+      BM.dlt.push({p,o:r.o,g:g.id});m.st='☠ parked in orders-dlt, offset committed, moving on';
     } else m.st='☠ logged and skipped: the message is lost to this group';
     m.cls='';g.com[p]++;render();
   }
@@ -1921,7 +1961,7 @@ async function send(bad,gen){
   if(gen!==BM.gen)return;
   const blocked=BM.groups.filter(g=>g.blk[p]).map(g=>g.id),noOwner=BM.groups.filter(g=>!g.m.some(m=>m.alive&&m.own.includes(p))).map(g=>g.id);
   let h='Stored in <b>partition '+p+' at offset '+o+'</b>. ';
-  if(bad)h+=BM.fail==='dlt'?'Each group retried it 3 times, gave up, published it to <code>orders.DLT</code> and moved on. The partition keeps flowing and the bad message is saved for someone to inspect.'
+  if(bad)h+=BM.fail==='dlt'?'Each group retried it 3 times, gave up, published it to <code>orders-dlt</code> and moved on. The partition keeps flowing and the bad message is saved for someone to inspect.'
     :BM.fail==='skip'?'Each group retried it 3 times, logged an error and skipped it. The partition keeps flowing, but the message is gone unless someone reads the logs.'
     :'The handler never gives up, so <b>partition '+p+' is stuck</b> for '+blocked.join(' and ')+'. Send more messages: the ones for partition '+p+' pile up behind the bad one (watch the lag). Switch "On failure" to unblock it.';
   else if(got.length)h+=(BM.mode==='diff'?'Every group got its own copy: ':'Only one consumer got it, because everyone shares one group: ')+got.join(', ')+'.'+(BM.mode==='same'?' Billing pods never see partition 2, and Analytics only sees partition 2, so it <b>misses two thirds of the orders</b>. This is the classic group.id bug.':'');
