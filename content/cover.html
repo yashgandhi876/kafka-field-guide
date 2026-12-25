@@ -1,0 +1,16 @@
+<script>/* links to the old one-page guide */(() => { const h = location.hash.slice(1), to = { pubsub: 'basics', parts: 'log', map: 'consumers', write: 'producer', durability: 'replication', consumers: 'consumers', semantics: 'commits', storage: 'storage', playground: 'consumers', new: 'running', ecosystem: 'streams', code: 'consumers', practice: 'problems', compare: 'compare', configs: 'summary', questions: 'questions', sources: 'questions' }[h]; if (to) location.replace(to + '.html'); })();</script>
+<header class="cover"><div class="wrap">
+<div>
+<h1>Kafka Field Guide</h1>
+<p class="lede">A diary that many programs read at their own pace. Plain words, pictures you can play with, and a small Kafka inside the page that you can type into.</p>
+<p class="facts">{{chapters}} chapters, {{tasks}} tasks that check your commands, {{demos}} visual demos and {{q}} interview questions.</p>
+<a class="start" href="basics.html">Start with chapter 1</a>
+</div>
+<div class="hero" id="hero"></div>
+</div></header>
+<main class="wrap" id="chapters">
+<div class="paths"><p><b>New to Kafka?</b> Go from top to bottom, one chapter a day. There is nothing to install. Type the commands yourself, don’t only read them.</p><p><b>You use it at work?</b> Start with <a href="rebalance.html">rebalancing</a>, <a href="commits.html">delivery guarantees</a> and <a href="errors.html">error handling</a>, then <a href="queues.html">share groups</a>.</p><p><b>Interview this week?</b> Read the <a href="summary.html">one-page summary</a>, solve the <a href="problems.html">problems</a>, and use the <a href="questions.html">questions</a>.</p></div>
+<div class="progress"><div class="bar" aria-hidden="true"><span id="bar"></span></div><span id="ptext"></span><button id="reset" type="button">Clear my progress</button></div>
+<div class="toc">[[toc]]</div>
+<p class="sub" style="margin-top:30px">Then: <a href="questions.html">all interview questions and a mock interview</a>, and the <a href="summary.html">one-page summary</a>.</p>
+</main>
